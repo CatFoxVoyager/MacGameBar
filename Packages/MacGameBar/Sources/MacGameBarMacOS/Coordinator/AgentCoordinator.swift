@@ -12,6 +12,10 @@ private enum DefaultsKey {
     static let uiAudioFeedbackEnabled = "com.macgamebar.settings.uiAudioFeedbackEnabled"
     static let hapticFeedbackEnabled = "com.macgamebar.settings.hapticFeedbackEnabled"
     static let elevatedOverlayLevel = "com.macgamebar.settings.elevatedOverlayLevel"
+    static let xboxBackendKind = "com.macgamebar.settings.xboxBackendKind"
+    static let showXboxGuideHint = "com.macgamebar.settings.showXboxGuideHint"
+    static let xboxGuideHintShownOnce = "com.macgamebar.settings.xboxGuideHintShownOnce"
+    static let xboxLastLaunchTimestamps = "com.macgamebar.history.xboxLastLaunchTimestamps"
 }
 
 @MainActor
@@ -31,6 +35,11 @@ public final class AgentCoordinator {
     private let uiFeedbackService: FeedbackService
     private let steamProvider: SteamGameProvider
     private let steamLauncher: any SteamLaunching
+    private let chromiumRunner: any XboxSessionRunning
+    private let wkWebViewRunner: any XboxSessionRunning
+    private let greenlightRunner: any XboxSessionRunning
+    private let remotePlayDiagnostics: any RemotePlayDiagnosing
+    private let xboxEnvironmentProvider: @Sendable () -> XboxRuntimeEnvironment
     private let clock: any MonotonicClock
     private let userDefaults: UserDefaults
 
@@ -44,9 +53,11 @@ public final class AgentCoordinator {
     private var pulseResetTask: Task<Void, Never>?
     private var steamUpdatesTask: Task<Void, Never>?
     private var steamScanTask: Task<Void, Never>?
+    private var xboxDiagnosticsTask: Task<Void, Never>?
     private var launchTask: Task<Void, Never>?
     private var launchGeneration: UInt64 = 0
     private var suppressPreviousAppRestoreOnNextDismiss: Bool = false
+    private var hasShownXboxGuideHintOnce: Bool = false
 
     public private(set) var connectedControllers: [ControllerSnapshot] = []
     public private(set) var activeControllerID: ControllerID?
@@ -70,6 +81,12 @@ public final class AgentCoordinator {
     public private(set) var launchProgress: LaunchProgressState = .idle
     public let artworkCache: ArtworkCacheService
 
+    public private(set) var activeXboxStream: XboxActiveStreamSession?
+    public private(set) var xboxRuntimeEnvironment: XboxRuntimeEnvironment
+    public private(set) var resolvedXboxBackend: XboxBackendSelectionResult
+    public private(set) var remotePlayDiagnosticState: RemotePlayDiagnosticState = .idle
+    public private(set) var lastXboxLaunchTimestamps: [XboxStreamMode: Date] = [:]
+
     public var isOverlayVisible: Bool {
         overlayPresentation.isVisible
     }
@@ -91,6 +108,11 @@ public final class AgentCoordinator {
         steamProvider: SteamGameProvider? = nil,
         steamLauncher: (any SteamLaunching)? = nil,
         artworkCacheService: ArtworkCacheService? = nil,
+        chromiumRunner: (any XboxSessionRunning)? = nil,
+        wkWebViewRunner: (any XboxSessionRunning)? = nil,
+        greenlightRunner: (any XboxSessionRunning)? = nil,
+        remotePlayDiagnostics: (any RemotePlayDiagnosing)? = nil,
+        xboxEnvironmentProvider: (@Sendable () -> XboxRuntimeEnvironment)? = nil,
         clock: (any MonotonicClock)? = nil,
         userDefaults: UserDefaults = .standard,
         bundlePath: String = Bundle.main.bundlePath,
@@ -105,6 +127,13 @@ public final class AgentCoordinator {
         let resolvedArtworkCache = artworkCacheService ?? ArtworkCacheService()
         let resolvedSteamProvider = steamProvider ?? SteamGameProvider(userDefaults: userDefaults)
         let resolvedSteamLauncher = steamLauncher ?? SteamLauncherService()
+        let resolvedChromiumRunner = chromiumRunner ?? ChromiumAppModeSessionRunner(homeDirectory: homeDirectory)
+        let resolvedWKWebViewRunner = wkWebViewRunner ?? WKWebViewSessionRunner()
+        let resolvedGreenlightRunner = greenlightRunner ?? GreenlightSidecarRunner(homeDirectory: homeDirectory)
+        let resolvedRemotePlayDiagnostics = remotePlayDiagnostics ?? RemotePlayDiagnosticsService()
+        let resolvedXboxEnvironmentProvider = xboxEnvironmentProvider ?? {
+            ChromiumBrowserDetector.detectRuntimeEnvironment(homeDirectory: homeDirectory)
+        }
         let resolvedClock = clock ?? SystemMonotonicClock()
 
         self.inputService = resolvedInputService
@@ -116,6 +145,11 @@ public final class AgentCoordinator {
         self.artworkCache = resolvedArtworkCache
         self.steamProvider = resolvedSteamProvider
         self.steamLauncher = resolvedSteamLauncher
+        self.chromiumRunner = resolvedChromiumRunner
+        self.wkWebViewRunner = resolvedWKWebViewRunner
+        self.greenlightRunner = resolvedGreenlightRunner
+        self.remotePlayDiagnostics = resolvedRemotePlayDiagnostics
+        self.xboxEnvironmentProvider = resolvedXboxEnvironmentProvider
         self.clock = resolvedClock
         self.userDefaults = userDefaults
         self.isInstalledInApplications = ApplicationInstallLocation.isInstalledInApplications(
@@ -132,6 +166,20 @@ public final class AgentCoordinator {
         let uiAudioEnabled = userDefaults.object(forKey: DefaultsKey.uiAudioFeedbackEnabled) as? Bool ?? true
         let hapticsEnabled = userDefaults.object(forKey: DefaultsKey.hapticFeedbackEnabled) as? Bool ?? true
         let elevatedOverlay = userDefaults.bool(forKey: DefaultsKey.elevatedOverlayLevel)
+        let persistedXboxBackend = XboxStreamingBackendKind(
+            persistedRawValue: userDefaults.string(forKey: DefaultsKey.xboxBackendKind)
+        )
+        let showXboxGuideHint = userDefaults.object(forKey: DefaultsKey.showXboxGuideHint) as? Bool ?? true
+
+        self.hasShownXboxGuideHintOnce = userDefaults.bool(forKey: DefaultsKey.xboxGuideHintShownOnce)
+        self.lastXboxLaunchTimestamps = Self.loadXboxLaunchTimestamps(from: userDefaults)
+
+        let initialXboxEnvironment = resolvedXboxEnvironmentProvider()
+        self.xboxRuntimeEnvironment = initialXboxEnvironment
+        self.resolvedXboxBackend = XboxBackendSelectionPolicy.resolve(
+            preference: persistedXboxBackend,
+            environment: initialXboxEnvironment
+        )
 
         self.settings = AgentSettings(
             fallbackChordPreset: persistedPreset,
@@ -139,7 +187,9 @@ public final class AgentCoordinator {
             diagnosticBannerEnabled: bannerEnabled,
             uiAudioFeedbackEnabled: uiAudioEnabled,
             hapticFeedbackEnabled: hapticsEnabled,
-            elevatedOverlayLevel: elevatedOverlay
+            elevatedOverlayLevel: elevatedOverlay,
+            xboxBackendKind: persistedXboxBackend,
+            showXboxGuideHint: showXboxGuideHint
         )
         self.triggerEngine = TriggerEngine(fallbackChordPreset: persistedPreset)
         self.appStateMachine = AppStateMachine()
@@ -218,12 +268,15 @@ public final class AgentCoordinator {
         steamUpdatesTask = nil
         steamScanTask?.cancel()
         steamScanTask = nil
+        xboxDiagnosticsTask?.cancel()
+        xboxDiagnosticsTask = nil
         launchTask?.cancel()
         launchTask = nil
         launchGeneration &+= 1
 
         steamProvider.stopWatching()
         launchProgress = .idle
+        remotePlayDiagnosticState = .idle
         isScanningSteamLibrary = false
         suppressPreviousAppRestoreOnNextDismiss = false
 
@@ -415,6 +468,156 @@ public final class AgentCoordinator {
         let suffix = String(nodeID.rawValue.dropFirst(prefix.count))
         guard let appID = Int(suffix), appID > 0 else { return nil }
         return steamGames.first(where: { $0.steamAppID == appID })
+    }
+
+    public func refreshXboxRuntimeEnvironment() {
+        let environment = xboxEnvironmentProvider()
+        xboxRuntimeEnvironment = environment
+        resolvedXboxBackend = XboxBackendSelectionPolicy.resolve(
+            preference: settings.xboxBackendKind,
+            environment: environment
+        )
+    }
+
+    public func updateXboxBackendKind(_ kind: XboxStreamingBackendKind) {
+        settings.xboxBackendKind = kind
+        userDefaults.set(kind.rawValue, forKey: DefaultsKey.xboxBackendKind)
+        resolvedXboxBackend = XboxBackendSelectionPolicy.resolve(
+            preference: kind,
+            environment: xboxRuntimeEnvironment
+        )
+        logger.info("Updated Xbox Play backend preference to \(kind.rawValue, privacy: .public) (resolved=\(self.resolvedXboxBackend.resolved.displayName, privacy: .public))")
+    }
+
+    public func setShowXboxGuideHint(_ enabled: Bool) {
+        settings.showXboxGuideHint = enabled
+        userDefaults.set(enabled, forKey: DefaultsKey.showXboxGuideHint)
+        if enabled {
+            hasShownXboxGuideHintOnce = false
+            userDefaults.set(false, forKey: DefaultsKey.xboxGuideHintShownOnce)
+        }
+    }
+
+    public func previewXboxGuideHint() {
+        feedbackService.presentHintBanner(
+            title: "Xbox Stream Controls",
+            subtitle: "Short Guide: Xbox Dashboard  •  Hold Guide or View + Menu: MacGameBar",
+            durationSeconds: 4.5
+        )
+    }
+
+    public func openLocalNetworkSettings() {
+        remotePlayDiagnostics.openLocalNetworkSettings()
+    }
+
+    public func dismissRemotePlayDiagnostic() {
+        xboxDiagnosticsTask?.cancel()
+        xboxDiagnosticsTask = nil
+        remotePlayDiagnosticState = .idle
+    }
+
+    public func runRemotePlayDiagnostics() {
+        xboxDiagnosticsTask?.cancel()
+        remotePlayDiagnosticState = .probing
+        let diagnostics = remotePlayDiagnostics
+        xboxDiagnosticsTask = Task { [weak self] in
+            let result = await diagnostics.probeLocalNetwork(forLaunch: false)
+            guard let self, !Task.isCancelled else { return }
+            self.remotePlayDiagnosticState = result
+            self.xboxDiagnosticsTask = nil
+        }
+    }
+
+    public func retryRemotePlayLaunch() {
+        dismissRemotePlayDiagnostic()
+        launchXboxStream(.remotePlay)
+    }
+
+    public func launchXboxStream(_ mode: XboxStreamMode, bypassRemotePlayProbe: Bool = false) {
+        guard !launchProgress.isLaunching else { return }
+
+        launchTask?.cancel()
+        xboxDiagnosticsTask?.cancel()
+        xboxDiagnosticsTask = nil
+        launchGeneration &+= 1
+        let generation = launchGeneration
+
+        refreshXboxRuntimeEnvironment()
+        let selection = resolvedXboxBackend
+        overlayStatusMessage = nil
+
+        let diagnostics = remotePlayDiagnostics
+        let runner = sessionRunner(for: selection.resolved.backendKind)
+
+        launchTask = Task { [weak self] in
+            guard let self else { return }
+
+            if mode == .remotePlay && !bypassRemotePlayProbe {
+                self.remotePlayDiagnosticState = .probing
+                self.launchProgress = .launching(
+                    targetTitle: mode.displayName,
+                    detailMessage: "Checking Local Network for Xbox Remote Play...",
+                    isColdStart: false
+                )
+
+                let probeResult = await diagnostics.probeLocalNetwork(forLaunch: true)
+                guard !Task.isCancelled, self.launchGeneration == generation else { return }
+
+                if probeResult.isBlockingError {
+                    self.launchGeneration &+= 1
+                    self.launchTask = nil
+                    self.launchProgress = .idle
+                    self.remotePlayDiagnosticState = probeResult
+                    self.logger.warning("Paused Xbox Remote Play launch due to LAN diagnostic state: \(probeResult.headline, privacy: .public)")
+                    return
+                }
+
+                self.remotePlayDiagnosticState = probeResult
+            } else if mode == .remotePlay {
+                self.remotePlayDiagnosticState = .defaultWakingConsole()
+            }
+
+            self.launchProgress = .launching(
+                targetTitle: mode.displayName,
+                detailMessage: "Opening \(mode.displayName) via \(selection.resolved.shortLabel)...",
+                isColdStart: false
+            )
+
+            do {
+                let session = try await runner.launch(mode: mode) { [weak self] exitedID in
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        if self.activeXboxStream?.id == exitedID {
+                            self.activeXboxStream = nil
+                            self.logger.info("Active Xbox stream session cleared on exit (session=\(exitedID.uuidString, privacy: .public))")
+                        }
+                    }
+                }
+
+                guard !Task.isCancelled, self.launchGeneration == generation else { return }
+                self.launchGeneration &+= 1
+                self.launchTask = nil
+                self.activeXboxStream = session
+                self.recordXboxLaunchTimestamp(mode: mode, at: self.clock.wallDate)
+                self.launchProgress = .idle
+                self.remotePlayDiagnosticState = .idle
+                self.overlayStatusMessage = nil
+                self.dismissOverlay(restorePreviousApp: false)
+
+                if self.settings.showXboxGuideHint && !self.hasShownXboxGuideHintOnce {
+                    self.hasShownXboxGuideHintOnce = true
+                    self.userDefaults.set(true, forKey: DefaultsKey.xboxGuideHintShownOnce)
+                    self.previewXboxGuideHint()
+                }
+            } catch {
+                guard !Task.isCancelled, self.launchGeneration == generation else { return }
+                self.launchGeneration &+= 1
+                self.launchTask = nil
+                self.launchProgress = .idle
+                self.overlayStatusMessage = error.localizedDescription
+                self.logger.error("Xbox \(mode.displayName, privacy: .public) launch failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     public func toggleOverlay() {
@@ -684,7 +887,21 @@ public final class AgentCoordinator {
             case .trigger(let event):
                 let attributed = attributeTriggerEvent(event)
                 recordDiagnosticTrigger(attributed)
-                let appEffects = appStateMachine.handleTrigger(attributed, at: clock.now)
+                let decision = GuideArbitrationPolicy.decide(
+                    triggerKind: attributed.kind,
+                    overlayPresentation: appStateMachine.presentation,
+                    activeXboxStream: activeXboxStream
+                )
+                if decision == .passThroughToXboxStream {
+                    logger.debug(
+                        "Guide arbitration passed short Guide press through to active Xbox stream (\(self.activeXboxStream?.mode.displayName ?? "Xbox", privacy: .public))"
+                    )
+                }
+                let appEffects = appStateMachine.handleTrigger(
+                    attributed,
+                    at: clock.now,
+                    activeXboxStream: activeXboxStream
+                )
                 processAppEffects(appEffects)
 
             case .scheduleTimer(let deadline):
@@ -705,6 +922,7 @@ public final class AgentCoordinator {
             case .presentOverlay(let presentation):
                 overlayController.show(presentation: presentation)
                 refreshSteamLibrary(showStatusToast: false)
+                refreshXboxRuntimeEnvironment()
 
             case .dismissOverlay:
                 let shouldRestore = !suppressPreviousAppRestoreOnNextDismiss
@@ -765,6 +983,46 @@ public final class AgentCoordinator {
             return
         }
 
+        if nodeID.rawValue == "launcher.xbox-cloud" {
+            if button == .x {
+                refreshXboxRuntimeEnvironment()
+                overlayStatusMessage = "Xbox Cloud Gaming backend: \(resolvedXboxBackend.resolved.displayName)"
+            } else {
+                launchXboxStream(.cloudGaming)
+            }
+            return
+        }
+
+        if nodeID.rawValue == "launcher.xbox-remote" {
+            if button == .x {
+                runRemotePlayDiagnostics()
+            } else {
+                launchXboxStream(.remotePlay)
+            }
+            return
+        }
+
+        if nodeID.rawValue == "xbox.diag.retry" {
+            retryRemotePlayLaunch()
+            return
+        }
+
+        if nodeID.rawValue == "xbox.diag.launch-anyway" {
+            dismissRemotePlayDiagnostic()
+            launchXboxStream(.remotePlay, bypassRemotePlayProbe: true)
+            return
+        }
+
+        if nodeID.rawValue == "xbox.diag.settings" {
+            openLocalNetworkSettings()
+            return
+        }
+
+        if nodeID.rawValue == "xbox.diag.dismiss" {
+            dismissRemotePlayDiagnostic()
+            return
+        }
+
         if nodeID.rawValue == "launcher.steam-big-picture" {
             if button == .x {
                 refreshSteamLibrary(showStatusToast: true)
@@ -821,6 +1079,42 @@ public final class AgentCoordinator {
             overlayStatusMessage = "Confirmed action"
         }
         logger.info("Confirmed modal '\(modalID, privacy: .public)'")
+    }
+
+    private func sessionRunner(for backendKind: XboxStreamingBackendKind) -> any XboxSessionRunning {
+        switch backendKind {
+        case .chromiumAppMode:
+            return chromiumRunner
+        case .wkWebView, .auto:
+            return wkWebViewRunner
+        case .greenlightSidecar:
+            return greenlightRunner
+        }
+    }
+
+    private func recordXboxLaunchTimestamp(mode: XboxStreamMode, at date: Date) {
+        lastXboxLaunchTimestamps[mode] = date
+        var encoded: [String: Double] = [:]
+        for (storedMode, storedDate) in lastXboxLaunchTimestamps {
+            encoded[storedMode.rawValue] = storedDate.timeIntervalSince1970
+        }
+        userDefaults.set(encoded, forKey: DefaultsKey.xboxLastLaunchTimestamps)
+    }
+
+    private static func loadXboxLaunchTimestamps(from userDefaults: UserDefaults) -> [XboxStreamMode: Date] {
+        guard let rawDictionary = userDefaults.dictionary(forKey: DefaultsKey.xboxLastLaunchTimestamps) else {
+            return [:]
+        }
+        var result: [XboxStreamMode: Date] = [:]
+        for (key, value) in rawDictionary {
+            guard let mode = XboxStreamMode(rawValue: key) else { continue }
+            if let seconds = value as? Double {
+                result[mode] = Date(timeIntervalSince1970: seconds)
+            } else if let number = value as? NSNumber {
+                result[mode] = Date(timeIntervalSince1970: number.doubleValue)
+            }
+        }
+        return result
     }
 
     private func applyLocalLaunchTimestamp(appID: Int, at date: Date) {

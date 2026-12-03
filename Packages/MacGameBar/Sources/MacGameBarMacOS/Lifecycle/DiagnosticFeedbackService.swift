@@ -31,6 +31,31 @@ public final class DiagnosticFeedbackService {
         }
     }
 
+    public func presentHintBanner(
+        title: String,
+        subtitle: String,
+        durationSeconds: TimeInterval = 4.5
+    ) {
+        let panel = ensureBannerPanel()
+        let hintSize = NSSize(width: 520, height: 68)
+        resizeBannerPanel(panel, to: hintSize)
+
+        titleLabel?.stringValue = title
+        subtitleLabel?.stringValue = subtitle
+
+        positionTopCenterBannerPanel(panel)
+        panel.orderFrontRegardless()
+
+        let durationMs = max(500, Int((durationSeconds * 1000.0).rounded()))
+        dismissTask?.cancel()
+        dismissTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(durationMs))
+            guard let self, !Task.isCancelled else { return }
+            self.bannerPanel?.orderOut(nil)
+            self.dismissTask = nil
+        }
+    }
+
     public func dismissBanner() {
         dismissTask?.cancel()
         dismissTask = nil
@@ -58,6 +83,7 @@ public final class DiagnosticFeedbackService {
 
     private func showTestBanner(for event: TriggerEvent) {
         let panel = ensureBannerPanel()
+        resizeBannerPanel(panel, to: NSSize(width: 316, height: 64))
 
         titleLabel?.stringValue = event.kind.displayName
         subtitleLabel?.stringValue = "\(event.controllerName) • \(event.source.displayName) • \(event.holdDurationMs) ms"
@@ -96,6 +122,7 @@ public final class DiagnosticFeedbackService {
         panel.isReleasedWhenClosed = false
 
         let effectView = NSVisualEffectView(frame: NSRect(origin: .zero, size: panelSize))
+        effectView.autoresizingMask = [.width, .height]
         effectView.material = .hudWindow
         effectView.blendingMode = .behindWindow
         effectView.state = .active
@@ -153,6 +180,11 @@ public final class DiagnosticFeedbackService {
         return panel
     }
 
+    private func resizeBannerPanel(_ panel: NSPanel, to size: NSSize) {
+        panel.setContentSize(size)
+        panel.contentView?.frame = NSRect(origin: .zero, size: size)
+    }
+
     private func positionBannerPanel(_ panel: NSPanel) {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let visibleFrame = screen.visibleFrame
@@ -160,6 +192,17 @@ public final class DiagnosticFeedbackService {
         let origin = NSPoint(
             x: visibleFrame.maxX - panel.frame.width - margin,
             y: visibleFrame.maxY - panel.frame.height - margin
+        )
+        panel.setFrameOrigin(origin)
+    }
+
+    private func positionTopCenterBannerPanel(_ panel: NSPanel) {
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        let visibleFrame = screen.visibleFrame
+        let topMargin: CGFloat = 24
+        let origin = NSPoint(
+            x: visibleFrame.midX - (panel.frame.width / 2),
+            y: visibleFrame.maxY - panel.frame.height - topMargin
         )
         panel.setFrameOrigin(origin)
     }
