@@ -17,7 +17,7 @@ Target hardware & toolchain floor (empirically verified on `macmini`):
 <decisions>
 ## Implementation Decisions
 
-### D-01: Pure-Swift Onboarding State Machine & Install-Location Policy (`MacGameBarCore`)
+- **D-01:** Pure-Swift Onboarding State Machine & Install-Location Policy (`MacGameBarCore`)
 - **OnboardingModels & OnboardingStateMachine:** Create Foundation-only models and deterministic policy logic in `Packages/MacGameBar/Sources/MacGameBarCore/Onboarding/OnboardingModels.swift` and `OnboardingStateMachine.swift`:
   - `OnboardingStep`: `.installLocation`, `.permissions`, `.conflicts`, `.launchAtLogin`.
   - `InstallLocationStatus`: `.installedInApplications`, `.installedInUserApplications`, `.runningOutsideApplications(currentPath: String)`.
@@ -26,7 +26,7 @@ Target hardware & toolchain floor (empirically verified on `macmini`):
   - `OnboardingSnapshot` + `OnboardingReadinessPolicy`: computes overall readiness (`isInputMonitoringReady`, `isFullyConfigured`, `hasPendingWarnings`), allows completing onboarding even when optional Accessibility or Launch at Login is skipped, while clearly distinguishing required Input Monitoring from recommended Accessibility.
   - Extend `AgentSettings` (`Packages/MacGameBar/Sources/MacGameBarCore/Models/AgentDiagnostics.swift` or `DomainModels.swift` — wherever `AgentSettings` lives) with persisted `hasCompletedOnboarding: Bool` (default `false`), `macOSConflictAcknowledged: Bool` (default `false`), and `steamConflictAcknowledged: Bool` (default `false`), plus `UpdateChecking` protocol (`UpdateCheckCapability`: `.sparkle`, `.gitHubReleasesFallback`) so Core stays 100% Foundation-only.
 
-### D-02: Accessibility Permission Service, Live-Polled Onboarding Window & Conditional Sparkle Adapter (`MacGameBarMacOS`)
+- **D-02:** Accessibility Permission Service, Live-Polled Onboarding Window & Conditional Sparkle Adapter (`MacGameBarMacOS`)
 - **PermissionsService extension:** Extend `PermissionsChecking` (in `MacGameBarCore`) and `PermissionsService` (`Packages/MacGameBar/Sources/MacGameBarMacOS/Lifecycle/PermissionsService.swift`) with:
   - `accessibilityStatus() -> AccessibilityStatus` using `ApplicationServices` (`AXIsProcessTrusted()`).
   - `requestAccessibilityAccess() -> Bool` using `AXIsProcessTrustedWithOptions` with `kAXTrustedCheckOptionPrompt` (`true`), avoiding any force-unwraps or Swift 6 concurrency warnings (`"AXTrustedCheckOptionPrompt" as CFString` if needed for strict Swift 6 concurrency safety since `kAXTrustedCheckOptionPrompt` is a non-Sendable C global).
@@ -39,7 +39,7 @@ Target hardware & toolchain floor (empirically verified on `macmini`):
   - Under `#if canImport(Sparkle)`, wraps `SPUStandardUpdaterController` cleanly for Xcode/XcodeGen Release builds.
   - Otherwise (SwiftPM CLT / ad-hoc builds without Sparkle linked), exposes `.gitHubReleasesFallback` and opens the repository's GitHub Releases page safely via `NSWorkspace.shared.open(_:)`.
 
-### D-03: Guided Onboarding Wizard UI & Menu Bar / Settings Re-Run Entry Points (`MacGameBarUI`)
+- **D-03:** Guided Onboarding Wizard UI & Menu Bar / Settings Re-Run Entry Points (`MacGameBarUI`)
 - **`OnboardingWizardView`:** Create `Packages/MacGameBar/Sources/MacGameBarUI/Onboarding/OnboardingWizardView.swift` (English-only `LocalizedStringKey` strings, zero `@FocusState`, zero macOS 26-only SDK APIs, clean 4-step sidebar/stepper layout):
   1. **Install Location:** Shows current `.app` path, green checkmark when in `/Applications` or `~/Applications`, or amber warning banner with "Open /Applications" button and clear drag-to-Applications instructions.
   2. **macOS Permissions (Live-Polled):** Live status rows updating every 1.5s for **Input Monitoring** (Required — "Request Access" + "Open System Settings" buttons) and **Accessibility** (Recommended — "Request Access" + "Open System Settings" buttons), plus a short privacy note explaining MacGameBar never records keyboard input.
@@ -51,7 +51,7 @@ Target hardware & toolchain floor (empirically verified on `macmini`):
   - Wire `coordinator.configureOnboardingContent` inside `MacGameBarAppDelegate.applicationDidFinishLaunching` (`Packages/MacGameBar/Sources/MacGameBarUI/MacGameBarAppShell.swift`).
   - Add **"Setup Wizard..."** button in `MenuBarPopoverView.swift` and **"Re-run Setup Wizard"** + **"Check for Updates..."** buttons in `SettingsView.swift`.
 
-### D-04: Open-Source Release Packaging, Sparkle, Notarized DMG, GitHub Actions & Homebrew Cask (`ONBD-02`)
+- **D-04:** Open-Source Release Packaging, Sparkle, Notarized DMG, GitHub Actions & Homebrew Cask (`ONBD-02`)
 - **`App/Info.plist` & `project.yml`:**
   - Add Sparkle keys (`SUFeedURL`, `SUEnableAutomaticChecks`, `SUPublicEDKey` documented placeholder) to `App/Info.plist` and verify with `plutil -lint`.
   - Update `project.yml` to declare the `Sparkle` SwiftPM package (`https://github.com/sparkle-project/Sparkle`, `from: 2.10.1`) with `embed: true` on the `MacGameBar` application target (while keeping `Packages/MacGameBar/Package.swift` zero-dependency so CLT builds on Xcode-less machines stay 100% unaffected).

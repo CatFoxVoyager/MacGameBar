@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 5
-current_phase_name: Unified Couch Hub & Session Lifecycle Control
+current_phase: 6
+current_phase_name: Guided Onboarding Wizard & Open-Source Release Packaging
 status: complete
 stopped_at: Completed 05-03-PLAN.md
-last_updated: "2026-12-03T12:48:00.000Z"
+last_updated: "2026-12-03T13:04:54.836Z"
 last_activity: 2026-12-03
 last_activity_desc: Completed 05-03-PLAN.md
-state_head: 094f3ed57d42513be404dbf9430d1b4071b68153
+state_head: 77e4a8cf29e226d15cf2c7dd279e19404cb6eeb2
 progress:
   total_phases: 6
   completed_phases: 0
-  total_plans: 17
+  total_plans: 20
   completed_plans: 17
-  percent: 100
+  percent: 0
 ---
 
 # Project State
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 ## Current Position
 
-Phase: 5 (Unified Couch Hub & Session Lifecycle Control) — PLANS COMPLETE (READY FOR VERIFICATION)
+Phase: 6 (Guided Onboarding Wizard & Open-Source Release Packaging) — READY TO EXECUTE
 Plan: 3 of 3 complete (Completed 05-03-PLAN.md)
 Status: Ready for verification
 Last activity: 2026-12-03 — Completed 05-03-PLAN.md

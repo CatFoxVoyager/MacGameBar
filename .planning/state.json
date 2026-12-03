@@ -31,13 +31,13 @@
     {
       "number": "6",
       "name": "Guided Onboarding Wizard & Open-Source Release Packaging",
-      "status": "pending"
+      "status": "in_progress"
     }
   ],
   "next": {
-    "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 5 of 6 · 100% of planned work · ready for phase 5 verification"
+    "command": "/gsd-new-milestone",
+    "label": "Start a new milestone",
+    "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-03T12:48:00.000Z"
+  "updated_at": "2026-12-03T13:04:54.903Z"
 }
