@@ -1,0 +1,154 @@
+import SwiftUI
+import MacGameBarCore
+import MacGameBarMacOS
+
+public struct SettingsView: View {
+    public let coordinator: AgentCoordinator
+
+    public init(coordinator: AgentCoordinator) {
+        self.coordinator = coordinator
+    }
+
+    public var body: some View {
+        Form {
+            Section("Fallback Trigger Chord") {
+                Picker("Fallback Chord", selection: fallbackChordBinding) {
+                    ForEach(FallbackChordPreset.allCases) { preset in
+                        Text(preset.displayName).tag(preset)
+                    }
+                }
+
+                Text("Hold the selected buttons simultaneously for ~250 ms to trigger MacGameBar. Works even when macOS or Steam intercepts the Xbox Guide button.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Phase 1 Diagnostics") {
+                Toggle("Diagnostic Sound", isOn: diagnosticSoundBinding)
+                Toggle("Test Banner", isOn: diagnosticBannerBinding)
+
+                Text("Play a subtle cue or show a brief non-activating HUD banner whenever Guide or the fallback chord triggers. Never requests macOS Notification permissions.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("System Shortcuts & Permissions") {
+                LabeledContent("Input Monitoring") {
+                    Text(permissionStatusLabel)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(permissionStatusColor)
+                }
+
+                HStack(spacing: 8) {
+                    if coordinator.permissionsStatus != .granted {
+                        Button("Request Permission") {
+                            coordinator.requestInputMonitoringAccess()
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+
+                    Button("Open Input Monitoring Settings…") {
+                        coordinator.openInputMonitoringSettings()
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Button("Open Game Controller Shortcuts…") {
+                        coordinator.openGameControllerSettings()
+                    }
+                    .buttonStyle(.bordered)
+
+                    Text("Disable macOS's built-in Guide button shortcut under Game Controllers so the Xbox Guide button summons MacGameBar instead of opening the system app launcher.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Startup") {
+                Toggle("Launch at Login", isOn: loginItemBinding)
+
+                if coordinator.loginItemStatus == .requiresApproval {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Approval required in System Settings -> Login Items.")
+                                .font(.caption)
+                            Button("Open Login Items Settings…") {
+                                coordinator.openLoginItemsSettings()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
+                }
+
+                if !coordinator.isInstalledInApplications {
+                    Text("Install MacGameBar.app in /Applications for reliable Launch at Login across restarts.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 440)
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear {
+            coordinator.refreshSystemStatuses()
+        }
+    }
+
+    private var fallbackChordBinding: Binding<FallbackChordPreset> {
+        Binding(
+            get: { coordinator.settings.fallbackChordPreset },
+            set: { coordinator.updateFallbackChordPreset($0) }
+        )
+    }
+
+    private var diagnosticSoundBinding: Binding<Bool> {
+        Binding(
+            get: { coordinator.settings.diagnosticSoundEnabled },
+            set: { coordinator.setDiagnosticSoundEnabled($0) }
+        )
+    }
+
+    private var diagnosticBannerBinding: Binding<Bool> {
+        Binding(
+            get: { coordinator.settings.diagnosticBannerEnabled },
+            set: { coordinator.setDiagnosticBannerEnabled($0) }
+        )
+    }
+
+    private var loginItemBinding: Binding<Bool> {
+        Binding(
+            get: {
+                coordinator.loginItemStatus == .enabled
+                    || coordinator.loginItemStatus == .requiresApproval
+            },
+            set: { coordinator.setLoginItemEnabled($0) }
+        )
+    }
+
+    private var permissionStatusLabel: LocalizedStringKey {
+        switch coordinator.permissionsStatus {
+        case .granted:
+            return "Granted"
+        case .denied:
+            return "Not Granted"
+        case .unknown:
+            return "Unknown"
+        }
+    }
+
+    private var permissionStatusColor: Color {
+        switch coordinator.permissionsStatus {
+        case .granted:
+            return .green
+        case .denied:
+            return .orange
+        case .unknown:
+            return .secondary
+        }
+    }
+}
