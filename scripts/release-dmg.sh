@@ -218,7 +218,6 @@ rm -f "$DMG_PATH"
 
 STAGING_DIR="$(mktemp -d /tmp/macgamebar-dmg.XXXXXX)"
 ditto "$APP_BUNDLE" "$STAGING_DIR/MacGameBar.app"
-ln -s /Applications "$STAGING_DIR/Applications"
 
 CREATED_WITH_CREATE_DMG=false
 if [[ "${MACGAMEBAR_USE_HDIUTIL:-0}" != "1" ]] && command -v create-dmg >/dev/null 2>&1; then
@@ -232,7 +231,7 @@ if [[ "${MACGAMEBAR_USE_HDIUTIL:-0}" != "1" ]] && command -v create-dmg >/dev/nu
         --hide-extension "MacGameBar.app" \
         --no-internet-enable \
         "$DMG_PATH" \
-        "$STAGING_DIR/MacGameBar.app"; then
+        "$STAGING_DIR"; then
         CREATED_WITH_CREATE_DMG=true
     else
         echo "WARNING: create-dmg failed (common in headless SSH/CI); falling back to hdiutil." >&2
@@ -242,6 +241,7 @@ fi
 
 if [[ "$CREATED_WITH_CREATE_DMG" != "true" ]]; then
     echo "Packaging drag-to-Applications DMG with hdiutil..."
+    ln -sfn /Applications "$STAGING_DIR/Applications"
     hdiutil create \
         -volname "MacGameBar ${VERSION}" \
         -srcfolder "$STAGING_DIR" \
