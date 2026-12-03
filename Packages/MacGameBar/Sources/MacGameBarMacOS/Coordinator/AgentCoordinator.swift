@@ -17,6 +17,9 @@ private enum DefaultsKey {
     static let xboxGuideHintShownOnce = "com.macgamebar.settings.xboxGuideHintShownOnce"
     static let xboxLastLaunchTimestamps = "com.macgamebar.history.xboxLastLaunchTimestamps"
     static let steamBigPictureLastPlayed = "com.macgamebar.history.steamBigPictureLastPlayed"
+    static let hasCompletedOnboarding = "com.macgamebar.onboarding.hasCompletedOnboarding"
+    static let macOSConflictAcknowledged = "com.macgamebar.onboarding.macOSConflictAcknowledged"
+    static let steamConflictAcknowledged = "com.macgamebar.onboarding.steamConflictAcknowledged"
 }
 
 @MainActor
@@ -42,6 +45,8 @@ public final class AgentCoordinator {
     private let remotePlayDiagnostics: any RemotePlayDiagnosing
     private let xboxEnvironmentProvider: @Sendable () -> XboxRuntimeEnvironment
     private let sessionManager: any SessionManaging
+    private let updateChecker: any UpdateChecking
+    private let onboardingWindowController: OnboardingWindowController
     private let clock: any MonotonicClock
     private let userDefaults: UserDefaults
 
@@ -61,6 +66,7 @@ public final class AgentCoordinator {
     private var sessionsTask: Task<Void, Never>?
     private var autoReturnTask: Task<Void, Never>?
     private var quitPollTask: Task<Void, Never>?
+    private var onboardingPollTask: Task<Void, Never>?
     private var pressedHubShoulderButtons: [ControllerID: Set<NavigationButton>] = [:]
     private var launchGeneration: UInt64 = 0
     private var suppressPreviousAppRestoreOnNextDismiss: Bool = false
@@ -69,12 +75,16 @@ public final class AgentCoordinator {
     public private(set) var connectedControllers: [ControllerSnapshot] = []
     public private(set) var activeControllerID: ControllerID?
     public private(set) var permissionsStatus: InputMonitoringStatus = .unknown
+    public private(set) var accessibilityStatus: AccessibilityStatus = .notGranted
     public private(set) var loginItemStatus: LoginItemStatus = .notRegistered
     public private(set) var settings: AgentSettings
     public private(set) var triggerLog: TriggerLogBuffer = TriggerLogBuffer(maxEntries: 50)
     public private(set) var isPulsing: Bool = false
     public private(set) var isRunning: Bool = false
+    public let installLocationStatus: InstallLocationStatus
     public let isInstalledInApplications: Bool
+    public private(set) var isOnboardingWindowVisible: Bool = false
+    public private(set) var onboardingStep: OnboardingStep = .installLocation
 
     public private(set) var overlayPresentation: OverlayPresentation = .hidden
     public private(set) var activeModal: OverlayModal = .none
@@ -127,6 +137,23 @@ public final class AgentCoordinator {
         return connectedControllers.isEmpty ? .disconnected : .connected
     }
 
+    public var updateCheckCapability: UpdateCheckCapability {
+        updateChecker.capability
+    }
+
+    public var onboardingSnapshot: OnboardingSnapshot {
+        OnboardingSnapshot(
+            installLocation: installLocationStatus,
+            inputMonitoring: permissionsStatus,
+            accessibility: accessibilityStatus,
+            macOSConflictAcknowledged: settings.macOSConflictAcknowledged,
+            steamConflictAcknowledged: settings.steamConflictAcknowledged,
+            loginItemStatus: loginItemStatus,
+            connectedControllerCount: connectedControllers.count,
+            hasCompletedOnboarding: settings.hasCompletedOnboarding
+        )
+    }
+
     public init(
         inputService: (any ControllerInputServing)? = nil,
         permissionsChecker: (any PermissionsChecking)? = nil,
@@ -143,6 +170,8 @@ public final class AgentCoordinator {
         remotePlayDiagnostics: (any RemotePlayDiagnosing)? = nil,
         xboxEnvironmentProvider: (@Sendable () -> XboxRuntimeEnvironment)? = nil,
         sessionManager: (any SessionManaging)? = nil,
+        updateChecker: (any UpdateChecking)? = nil,
+        onboardingWindowController: OnboardingWindowController? = nil,
         clock: (any MonotonicClock)? = nil,
         userDefaults: UserDefaults = .standard,
         bundlePath: String = Bundle.main.bundlePath,
@@ -189,6 +218,9 @@ public final class AgentCoordinator {
             clock: resolvedClock
         )
 
+        let resolvedUpdateChecker: any UpdateChecking = updateChecker ?? UpdateService()
+        let resolvedOnboardingWindowController = onboardingWindowController ?? OnboardingWindowController()
+
         self.inputService = resolvedInputService
         self.permissionsChecker = resolvedPermissionsChecker
         self.loginItemManager = resolvedLoginItemManager
@@ -204,12 +236,16 @@ public final class AgentCoordinator {
         self.remotePlayDiagnostics = resolvedRemotePlayDiagnostics
         self.xboxEnvironmentProvider = resolvedXboxEnvironmentProvider
         self.sessionManager = resolvedSessionManager
+        self.updateChecker = resolvedUpdateChecker
+        self.onboardingWindowController = resolvedOnboardingWindowController
         self.clock = resolvedClock
         self.userDefaults = userDefaults
-        self.isInstalledInApplications = ApplicationInstallLocation.isInstalledInApplications(
+        let evaluatedInstallLocation = InstallLocationPolicy.evaluate(
             bundlePath: bundlePath,
             homeDirectory: homeDirectory
         )
+        self.installLocationStatus = evaluatedInstallLocation
+        self.isInstalledInApplications = evaluatedInstallLocation.isInstalledInApplications
         self.isSteamInstalled = resolvedSteamLauncher.isSteamInstalled()
 
         let persistedPreset = FallbackChordPreset(
@@ -224,6 +260,9 @@ public final class AgentCoordinator {
             persistedRawValue: userDefaults.string(forKey: DefaultsKey.xboxBackendKind)
         )
         let showXboxGuideHint = userDefaults.object(forKey: DefaultsKey.showXboxGuideHint) as? Bool ?? true
+        let hasCompletedOnboarding = userDefaults.bool(forKey: DefaultsKey.hasCompletedOnboarding)
+        let macOSConflictAcknowledged = userDefaults.bool(forKey: DefaultsKey.macOSConflictAcknowledged)
+        let steamConflictAcknowledged = userDefaults.bool(forKey: DefaultsKey.steamConflictAcknowledged)
 
         self.hasShownXboxGuideHintOnce = userDefaults.bool(forKey: DefaultsKey.xboxGuideHintShownOnce)
         self.lastXboxLaunchTimestamps = Self.loadXboxLaunchTimestamps(from: userDefaults)
@@ -245,13 +284,17 @@ public final class AgentCoordinator {
             hapticFeedbackEnabled: hapticsEnabled,
             elevatedOverlayLevel: elevatedOverlay,
             xboxBackendKind: persistedXboxBackend,
-            showXboxGuideHint: showXboxGuideHint
+            showXboxGuideHint: showXboxGuideHint,
+            hasCompletedOnboarding: hasCompletedOnboarding,
+            macOSConflictAcknowledged: macOSConflictAcknowledged,
+            steamConflictAcknowledged: steamConflictAcknowledged
         )
         self.triggerEngine = TriggerEngine(fallbackChordPreset: persistedPreset)
         self.appStateMachine = AppStateMachine()
         resolvedOverlayController.setElevatedLevel(elevatedOverlay)
 
         self.permissionsStatus = resolvedPermissionsChecker.inputMonitoringStatus()
+        self.accessibilityStatus = resolvedPermissionsChecker.accessibilityStatus()
         self.loginItemStatus = resolvedLoginItemManager.currentStatus()
         syncOverlayState()
     }
@@ -321,6 +364,11 @@ public final class AgentCoordinator {
 
         inputService.start()
         logger.info("AgentCoordinator started (inApplications=\(self.isInstalledInApplications, privacy: .public))")
+
+        let skipOnboarding = ProcessInfo.processInfo.environment["MACGAMEBAR_SKIP_ONBOARDING"] == "1"
+        if !settings.hasCompletedOnboarding && !skipOnboarding && onboardingWindowController.hasContentProvider {
+            openOnboardingWizard()
+        }
     }
 
     public func stop() {
@@ -352,6 +400,9 @@ public final class AgentCoordinator {
         autoReturnTask = nil
         quitPollTask?.cancel()
         quitPollTask = nil
+        stopOnboardingPolling()
+        isOnboardingWindowVisible = false
+        onboardingWindowController.close()
         launchGeneration &+= 1
 
         quitLifecycleEngine.cancelQuitFlow()
@@ -383,6 +434,69 @@ public final class AgentCoordinator {
         overlayController.onRequestDismiss = { [weak self] in
             self?.dismissOverlay()
         }
+    }
+
+    public func configureOnboardingContent(_ provider: @escaping @MainActor () -> NSView) {
+        onboardingWindowController.contentViewProvider = provider
+        onboardingWindowController.onWindowClosed = { [weak self] in
+            self?.handleOnboardingWindowClosed()
+        }
+    }
+
+    public func openOnboardingWizard(startingAt step: OnboardingStep = .installLocation) {
+        onboardingStep = step
+        onboardingWindowController.onWindowClosed = { [weak self] in
+            self?.handleOnboardingWindowClosed()
+        }
+        isOnboardingWindowVisible = true
+        onboardingWindowController.show()
+        startOnboardingPolling()
+        logger.info("Opened onboarding wizard at step '\(step.title, privacy: .public)'")
+    }
+
+    public func closeOnboardingWizard() {
+        stopOnboardingPolling()
+        isOnboardingWindowVisible = false
+        onboardingWindowController.close()
+    }
+
+    public func selectOnboardingStep(_ step: OnboardingStep) {
+        onboardingStep = step
+    }
+
+    public func completeOnboarding() {
+        settings.hasCompletedOnboarding = true
+        userDefaults.set(true, forKey: DefaultsKey.hasCompletedOnboarding)
+        closeOnboardingWizard()
+        logger.info("Onboarding completed and persisted")
+    }
+
+    public func acknowledgeMacOSConflict(_ acknowledged: Bool) {
+        settings.macOSConflictAcknowledged = acknowledged
+        userDefaults.set(acknowledged, forKey: DefaultsKey.macOSConflictAcknowledged)
+    }
+
+    public func acknowledgeSteamConflict(_ acknowledged: Bool) {
+        settings.steamConflictAcknowledged = acknowledged
+        userDefaults.set(acknowledged, forKey: DefaultsKey.steamConflictAcknowledged)
+    }
+
+    public func requestAccessibilityAccess() {
+        let granted = permissionsChecker.requestAccessibilityAccess()
+        let updatedStatus = permissionsChecker.accessibilityStatus()
+        accessibilityStatus = granted ? .granted : updatedStatus
+    }
+
+    public func openAccessibilitySettings() {
+        permissionsChecker.openAccessibilitySettings()
+    }
+
+    public func openApplicationsFolder() {
+        permissionsChecker.openApplicationsFolder()
+    }
+
+    public func checkForUpdates() {
+        updateChecker.checkForUpdates()
     }
 
     public func registerFocusGraph(_ graph: FocusGraph, preservingFocus: Bool = true) {
@@ -917,6 +1031,7 @@ public final class AgentCoordinator {
     public func refreshSystemStatuses() {
         let previousPermissions = permissionsStatus
         permissionsStatus = permissionsChecker.inputMonitoringStatus()
+        accessibilityStatus = permissionsChecker.accessibilityStatus()
         loginItemStatus = loginItemManager.currentStatus()
 
         if permissionsStatus == .granted && previousPermissions != .granted {
@@ -1597,6 +1712,33 @@ public final class AgentCoordinator {
             return dualAdapter.activeGCController(for: activeControllerID)
         }
         return nil
+    }
+
+    private func startOnboardingPolling() {
+        stopOnboardingPolling()
+        refreshSystemStatuses()
+
+        onboardingPollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(1500))
+                guard let self, !Task.isCancelled, self.isOnboardingWindowVisible else {
+                    break
+                }
+                self.refreshSystemStatuses()
+            }
+        }
+    }
+
+    private func stopOnboardingPolling() {
+        onboardingPollTask?.cancel()
+        onboardingPollTask = nil
+    }
+
+    private func handleOnboardingWindowClosed() {
+        stopOnboardingPolling()
+        if isOnboardingWindowVisible {
+            isOnboardingWindowVisible = false
+        }
     }
 
     private func scheduleDeadlineTask(for deadline: TimeInterval) {

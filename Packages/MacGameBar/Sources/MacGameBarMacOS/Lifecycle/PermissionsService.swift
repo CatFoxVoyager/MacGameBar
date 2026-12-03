@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Foundation
 import IOKit.hidsystem
 import OSLog
@@ -10,6 +11,12 @@ public struct PermissionsService: PermissionsChecking, Sendable {
     )
     private static let inputMonitoringFallbackURL = URL(
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
+    )
+    private static let accessibilityPrimaryURL = URL(
+        string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+    )
+    private static let accessibilityFallbackURL = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
     )
     private static let gameControllerSettingsURL = URL(
         string: "x-apple.systempreferences:com.apple.Game-Controller-Settings.extension"
@@ -66,5 +73,41 @@ public struct PermissionsService: PermissionsChecking, Sendable {
         }
 
         logger.error("Failed to open Game Controllers System Settings pane")
+    }
+
+    public func accessibilityStatus() -> AccessibilityStatus {
+        AXIsProcessTrusted() ? .granted : .notGranted
+    }
+
+    public func requestAccessibilityAccess() -> Bool {
+        let options = [("AXTrustedCheckOptionPrompt" as CFString): true] as CFDictionary
+        let granted = AXIsProcessTrustedWithOptions(options)
+        logger.notice("Requested Accessibility TCC access (granted=\(granted, privacy: .public))")
+        return granted
+    }
+
+    public func openAccessibilitySettings() {
+        if let primary = Self.accessibilityPrimaryURL,
+           NSWorkspace.shared.open(primary) {
+            logger.info("Opened Accessibility settings (primary URL)")
+            return
+        }
+
+        if let fallback = Self.accessibilityFallbackURL,
+           NSWorkspace.shared.open(fallback) {
+            logger.info("Opened Accessibility settings (fallback URL)")
+            return
+        }
+
+        logger.error("Failed to open Accessibility System Settings pane")
+    }
+
+    public func openApplicationsFolder() {
+        let applicationsURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        if NSWorkspace.shared.open(applicationsURL) {
+            logger.info("Opened /Applications folder")
+        } else {
+            logger.error("Failed to open /Applications folder")
+        }
     }
 }
