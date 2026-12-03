@@ -5,7 +5,7 @@ import MacGameBarCore
 
 @MainActor
 public final class OverlayPanelController {
-    private static let compactTargetSize = NSSize(width: 960, height: 560)
+    private static let compactTargetSize = NSSize(width: 1020, height: 660)
     private static let compactOverscanMargin: CGFloat = 48
     private static let fullScreenOverscanMargin: CGFloat = 32
 
@@ -69,7 +69,11 @@ public final class OverlayPanelController {
         )
     }
 
-    public func hide() {
+    public func hide(restorePreviousApp: Bool = true) {
+        if !restorePreviousApp {
+            previousFrontmostApp = nil
+        }
+
         guard panel != nil || currentPresentation != .hidden else {
             return
         }
@@ -77,14 +81,19 @@ public final class OverlayPanelController {
         currentPresentation = .hidden
         panel?.orderOut(nil)
 
-        if let app = previousFrontmostApp {
-            previousFrontmostApp = nil
-            if !app.isTerminated {
-                app.activate()
-                logger.debug(
-                    "Restored activation to previous frontmost app '\(app.localizedName ?? app.bundleIdentifier ?? "unknown", privacy: .public)'"
-                )
+        if restorePreviousApp {
+            if let app = previousFrontmostApp {
+                previousFrontmostApp = nil
+                if !app.isTerminated {
+                    app.activate()
+                    logger.debug(
+                        "Restored activation to previous frontmost app '\(app.localizedName ?? app.bundleIdentifier ?? "unknown", privacy: .public)'"
+                    )
+                }
             }
+        } else {
+            previousFrontmostApp = nil
+            logger.debug("Suppressed previous frontmost app restoration for launch handoff")
         }
 
         logger.info("Overlay dismissed via orderOut(nil)")

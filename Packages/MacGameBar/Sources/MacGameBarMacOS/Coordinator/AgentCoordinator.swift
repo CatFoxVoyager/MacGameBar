@@ -29,6 +29,8 @@ public final class AgentCoordinator {
     private let feedbackService: DiagnosticFeedbackService
     private let overlayController: OverlayPanelController
     private let uiFeedbackService: FeedbackService
+    private let steamProvider: SteamGameProvider
+    private let steamLauncher: any SteamLaunching
     private let clock: any MonotonicClock
     private let userDefaults: UserDefaults
 
@@ -40,6 +42,11 @@ public final class AgentCoordinator {
     private var deadlineTask: Task<Void, Never>?
     private var navigationDeadlineTask: Task<Void, Never>?
     private var pulseResetTask: Task<Void, Never>?
+    private var steamUpdatesTask: Task<Void, Never>?
+    private var steamScanTask: Task<Void, Never>?
+    private var launchTask: Task<Void, Never>?
+    private var launchGeneration: UInt64 = 0
+    private var suppressPreviousAppRestoreOnNextDismiss: Bool = false
 
     public private(set) var connectedControllers: [ControllerSnapshot] = []
     public private(set) var activeControllerID: ControllerID?
@@ -56,6 +63,12 @@ public final class AgentCoordinator {
     public private(set) var focusedNodeID: FocusNodeID?
     public private(set) var activeGlyphPrompts: [XboxGlyphPrompt] = []
     public private(set) var overlayStatusMessage: String?
+
+    public private(set) var steamGames: [GameCatalogItem] = []
+    public private(set) var isScanningSteamLibrary: Bool = false
+    public private(set) var isSteamInstalled: Bool = false
+    public private(set) var launchProgress: LaunchProgressState = .idle
+    public let artworkCache: ArtworkCacheService
 
     public var isOverlayVisible: Bool {
         overlayPresentation.isVisible
@@ -75,6 +88,9 @@ public final class AgentCoordinator {
         feedbackService: DiagnosticFeedbackService? = nil,
         overlayController: OverlayPanelController? = nil,
         uiFeedbackService: FeedbackService? = nil,
+        steamProvider: SteamGameProvider? = nil,
+        steamLauncher: (any SteamLaunching)? = nil,
+        artworkCacheService: ArtworkCacheService? = nil,
         clock: (any MonotonicClock)? = nil,
         userDefaults: UserDefaults = .standard,
         bundlePath: String = Bundle.main.bundlePath,
@@ -86,6 +102,9 @@ public final class AgentCoordinator {
         let resolvedFeedbackService = feedbackService ?? DiagnosticFeedbackService()
         let resolvedOverlayController = overlayController ?? OverlayPanelController()
         let resolvedUIFeedbackService = uiFeedbackService ?? FeedbackService()
+        let resolvedArtworkCache = artworkCacheService ?? ArtworkCacheService()
+        let resolvedSteamProvider = steamProvider ?? SteamGameProvider(userDefaults: userDefaults)
+        let resolvedSteamLauncher = steamLauncher ?? SteamLauncherService()
         let resolvedClock = clock ?? SystemMonotonicClock()
 
         self.inputService = resolvedInputService
@@ -94,12 +113,16 @@ public final class AgentCoordinator {
         self.feedbackService = resolvedFeedbackService
         self.overlayController = resolvedOverlayController
         self.uiFeedbackService = resolvedUIFeedbackService
+        self.artworkCache = resolvedArtworkCache
+        self.steamProvider = resolvedSteamProvider
+        self.steamLauncher = resolvedSteamLauncher
         self.clock = resolvedClock
         self.userDefaults = userDefaults
         self.isInstalledInApplications = ApplicationInstallLocation.isInstalledInApplications(
             bundlePath: bundlePath,
             homeDirectory: homeDirectory
         )
+        self.isSteamInstalled = resolvedSteamLauncher.isSteamInstalled()
 
         let persistedPreset = FallbackChordPreset(
             persistedRawValue: userDefaults.string(forKey: DefaultsKey.fallbackChordPreset)
@@ -160,6 +183,18 @@ public final class AgentCoordinator {
             }
         }
 
+        let steamStream = steamProvider.updatesStream
+        steamUpdatesTask = Task { [weak self] in
+            for await games in steamStream {
+                guard let self, !Task.isCancelled else { break }
+                self.steamGames = games
+                self.isSteamInstalled = self.steamLauncher.isSteamInstalled()
+            }
+        }
+
+        steamProvider.startWatching()
+        refreshSteamLibrary(showStatusToast: false)
+
         inputService.start()
         logger.info("AgentCoordinator started (inApplications=\(self.isInstalledInApplications, privacy: .public))")
     }
@@ -179,6 +214,18 @@ public final class AgentCoordinator {
         navigationDeadlineTask = nil
         pulseResetTask?.cancel()
         pulseResetTask = nil
+        steamUpdatesTask?.cancel()
+        steamUpdatesTask = nil
+        steamScanTask?.cancel()
+        steamScanTask = nil
+        launchTask?.cancel()
+        launchTask = nil
+        launchGeneration &+= 1
+
+        steamProvider.stopWatching()
+        launchProgress = .idle
+        isScanningSteamLibrary = false
+        suppressPreviousAppRestoreOnNextDismiss = false
 
         inputService.setNavigationForwardingEnabled(false)
         _ = appStateMachine.dismissOverlay(at: clock.now)
@@ -210,9 +257,164 @@ public final class AgentCoordinator {
         processAppEffects(effects)
     }
 
-    public func dismissOverlay() {
+    public func dismissOverlay(restorePreviousApp: Bool = true) {
+        suppressPreviousAppRestoreOnNextDismiss = !restorePreviousApp
         let effects = appStateMachine.dismissOverlay(at: clock.now)
         processAppEffects(effects)
+
+        let didDismiss = effects.contains { effect in
+            if case .dismissOverlay = effect {
+                return true
+            }
+            return false
+        }
+        if !didDismiss {
+            suppressPreviousAppRestoreOnNextDismiss = false
+        }
+    }
+
+    public func refreshSteamLibrary(showStatusToast: Bool = true) {
+        guard !isScanningSteamLibrary else { return }
+
+        isScanningSteamLibrary = true
+        isSteamInstalled = steamLauncher.isSteamInstalled()
+
+        let provider = steamProvider
+        steamScanTask?.cancel()
+        steamScanTask = Task { [weak self] in
+            let discovered = await provider.discoverGames()
+            guard let self, !Task.isCancelled else { return }
+
+            self.steamGames = discovered
+            self.isSteamInstalled = self.steamLauncher.isSteamInstalled()
+            self.isScanningSteamLibrary = false
+            self.steamScanTask = nil
+
+            if showStatusToast {
+                if discovered.isEmpty {
+                    self.overlayStatusMessage = self.isSteamInstalled
+                        ? "No installed Steam games found"
+                        : "Steam is not installed in /Applications"
+                } else if discovered.count == 1 {
+                    self.overlayStatusMessage = "Found 1 installed Steam game"
+                } else {
+                    self.overlayStatusMessage = "Found \(discovered.count) installed Steam games"
+                }
+            }
+        }
+    }
+
+    public func launchSteamBigPicture() {
+        guard !launchProgress.isLaunching else { return }
+
+        launchTask?.cancel()
+        launchGeneration &+= 1
+        let generation = launchGeneration
+
+        let isColdStart = !steamLauncher.isSteamRunning()
+        launchProgress = .launching(
+            targetTitle: "Steam Big Picture",
+            detailMessage: isColdStart
+                ? "Starting Steam Big Picture..."
+                : "Opening Steam Big Picture...",
+            isColdStart: isColdStart
+        )
+        overlayStatusMessage = nil
+
+        let launcher = steamLauncher
+        launchTask = Task { [weak self] in
+            let result = await launcher.launchBigPicture { [weak self] progress in
+                Task { @MainActor [weak self] in
+                    guard let self, self.launchGeneration == generation else { return }
+                    self.launchProgress = progress
+                }
+            }
+
+            guard let self, !Task.isCancelled, self.launchGeneration == generation else { return }
+            self.launchGeneration &+= 1
+            self.launchTask = nil
+
+            switch result {
+            case .idle:
+                self.launchProgress = .idle
+                self.overlayStatusMessage = nil
+                self.dismissOverlay(restorePreviousApp: false)
+
+            case .launching:
+                self.launchProgress = result
+
+            case .failed(_, let errorMessage):
+                self.launchProgress = .idle
+                self.overlayStatusMessage = errorMessage
+                self.logger.error("Steam Big Picture launch failed: \(errorMessage, privacy: .public)")
+            }
+        }
+    }
+
+    public func launchSteamGame(_ game: GameCatalogItem) {
+        guard let appID = game.steamAppID, appID > 0 else {
+            overlayStatusMessage = "Invalid Steam AppID."
+            return
+        }
+        guard !launchProgress.isLaunching else { return }
+
+        launchTask?.cancel()
+        launchGeneration &+= 1
+        let generation = launchGeneration
+
+        let launchDate = clock.wallDate
+        steamProvider.recordLocalLaunch(appID: appID, at: launchDate)
+        applyLocalLaunchTimestamp(appID: appID, at: launchDate)
+
+        let isColdStart = !steamLauncher.isSteamRunning()
+        launchProgress = .launching(
+            targetTitle: game.title,
+            detailMessage: isColdStart
+                ? "Starting Steam and launching \(game.title)..."
+                : "Launching \(game.title)...",
+            isColdStart: isColdStart
+        )
+        overlayStatusMessage = nil
+
+        let launcher = steamLauncher
+        launchTask = Task { [weak self] in
+            let result = await launcher.launchGame(
+                appID: appID,
+                title: game.title
+            ) { [weak self] progress in
+                Task { @MainActor [weak self] in
+                    guard let self, self.launchGeneration == generation else { return }
+                    self.launchProgress = progress
+                }
+            }
+
+            guard let self, !Task.isCancelled, self.launchGeneration == generation else { return }
+            self.launchGeneration &+= 1
+            self.launchTask = nil
+
+            switch result {
+            case .idle:
+                self.launchProgress = .idle
+                self.overlayStatusMessage = nil
+                self.dismissOverlay(restorePreviousApp: false)
+
+            case .launching:
+                self.launchProgress = result
+
+            case .failed(_, let errorMessage):
+                self.launchProgress = .idle
+                self.overlayStatusMessage = errorMessage
+                self.logger.error("Steam game launch failed for appID=\(appID, privacy: .public): \(errorMessage, privacy: .public)")
+            }
+        }
+    }
+
+    public func steamGame(forNodeID nodeID: FocusNodeID) -> GameCatalogItem? {
+        let prefix = "steam.game."
+        guard nodeID.rawValue.hasPrefix(prefix) else { return nil }
+        let suffix = String(nodeID.rawValue.dropFirst(prefix.count))
+        guard let appID = Int(suffix), appID > 0 else { return nil }
+        return steamGames.first(where: { $0.steamAppID == appID })
     }
 
     public func toggleOverlay() {
@@ -502,9 +704,12 @@ public final class AgentCoordinator {
             switch effect {
             case .presentOverlay(let presentation):
                 overlayController.show(presentation: presentation)
+                refreshSteamLibrary(showStatusToast: false)
 
             case .dismissOverlay:
-                overlayController.hide()
+                let shouldRestore = !suppressPreviousAppRestoreOnNextDismiss
+                suppressPreviousAppRestoreOnNextDismiss = false
+                overlayController.hide(restorePreviousApp: shouldRestore)
 
             case .setNavigationForwarding(let enabled):
                 inputService.setNavigationForwardingEnabled(enabled)
@@ -560,6 +765,34 @@ public final class AgentCoordinator {
             return
         }
 
+        if nodeID.rawValue == "launcher.steam-big-picture" {
+            if button == .x {
+                refreshSteamLibrary(showStatusToast: true)
+            } else {
+                launchSteamBigPicture()
+            }
+            return
+        }
+
+        if nodeID.rawValue == "launcher.steam-library" || nodeID.rawValue == "steam.empty-rescan" {
+            if button == .a || button == .x {
+                refreshSteamLibrary(showStatusToast: true)
+            }
+            return
+        }
+
+        if nodeID.rawValue.hasPrefix("steam.game.") {
+            if button == .x {
+                refreshSteamLibrary(showStatusToast: true)
+            } else if let game = steamGame(forNodeID: nodeID) {
+                launchSteamGame(game)
+            } else {
+                overlayStatusMessage = "Steam game unavailable — rescanning library"
+                refreshSteamLibrary(showStatusToast: false)
+            }
+            return
+        }
+
         let nodeTitle = appStateMachine.navigationEngine.activeGraph.node(for: nodeID)?.title ?? nodeID.rawValue
         if button == .x {
             presentConfirmationModal(
@@ -588,6 +821,46 @@ public final class AgentCoordinator {
             overlayStatusMessage = "Confirmed action"
         }
         logger.info("Confirmed modal '\(modalID, privacy: .public)'")
+    }
+
+    private func applyLocalLaunchTimestamp(appID: Int, at date: Date) {
+        steamGames = steamGames.map { item in
+            guard item.steamAppID == appID else { return item }
+            let mergedDate: Date
+            if let existing = item.lastPlayed, existing > date {
+                mergedDate = existing
+            } else {
+                mergedDate = date
+            }
+            return GameCatalogItem(
+                id: item.id,
+                ecosystem: item.ecosystem,
+                title: item.title,
+                steamAppID: item.steamAppID,
+                installDirectoryName: item.installDirectoryName,
+                libraryRootPath: item.libraryRootPath,
+                lastPlayed: mergedDate,
+                sizeOnDiskBytes: item.sizeOnDiskBytes,
+                artwork: item.artwork,
+                launchTarget: item.launchTarget
+            )
+        }
+        .sorted { lhs, rhs in
+            switch (lhs.lastPlayed, rhs.lastPlayed) {
+            case (let lhsDate?, let rhsDate?) where lhsDate != rhsDate:
+                return lhsDate > rhsDate
+            case (.some, .none):
+                return true
+            case (.none, .some):
+                return false
+            default:
+                let titleOrder = lhs.title.localizedCaseInsensitiveCompare(rhs.title)
+                if titleOrder != .orderedSame {
+                    return titleOrder == .orderedAscending
+                }
+                return lhs.id < rhs.id
+            }
+        }
     }
 
     private func syncOverlayState() {
