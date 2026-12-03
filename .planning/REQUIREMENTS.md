@@ -49,7 +49,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Onboarding & Open-Source Distribution (`ONBD`)
 
-- [ ] **ONBD-01**: User is guided on first run through an onboarding wizard with live-polled System Settings deep-links for Input Monitoring and Accessibility permissions, `/Applications` install check, and step-by-step checklist to disable macOS Game Controllers and Steam Guide-button conflicts
+- [x] **ONBD-01**: User is guided on first run through an onboarding wizard with live-polled System Settings deep-links for Input Monitoring and Accessibility permissions, `/Applications` install check, and step-by-step checklist to disable macOS Game Controllers and Steam Guide-button conflicts
 - [ ] **ONBD-02**: Maintainers and contributors can build and run pure-Swift unit tests (`MacGameBarCore`) cleanly via XcodeGen + GitHub Actions macOS Apple Silicon CI, sign locally with a persistent dev certificate (preventing TCC CDHash resets), and package releases with Sparkle auto-updates, notarized DMG, and Homebrew Cask
 
 ## v2 Requirements
@@ -113,7 +113,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SESS-02 | Phase 5 | Complete |
 | SESS-03 | Phase 5 | Complete |
 | SESS-04 | Phase 5 | Complete |
-| ONBD-01 | Phase 6 | Pending |
+| ONBD-01 | Phase 6 | Complete |
 | ONBD-02 | Phase 6 | Pending |
 
 **Coverage:**
