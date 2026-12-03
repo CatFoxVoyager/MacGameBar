@@ -3,9 +3,21 @@ import Foundation
 public protocol ControllerInputServing: Sendable {
     var signalStream: AsyncStream<RawInputSignal> { get }
     var controllersStream: AsyncStream<[ControllerSnapshot]> { get }
+    var navigationStream: AsyncStream<NavigationInputSignal> { get }
     func start()
     func stop()
     func refreshHIDMonitoring()
+    func setNavigationForwardingEnabled(_ enabled: Bool)
+}
+
+public extension ControllerInputServing {
+    var navigationStream: AsyncStream<NavigationInputSignal> {
+        AsyncStream { continuation in
+            continuation.finish()
+        }
+    }
+
+    func setNavigationForwardingEnabled(_ enabled: Bool) {}
 }
 
 public enum InputMonitoringStatus: String, Equatable, Sendable {

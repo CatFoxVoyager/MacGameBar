@@ -40,17 +40,26 @@ public struct AgentSettings: Equatable, Sendable {
     public var fallbackChordPreset: FallbackChordPreset
     public var diagnosticSoundEnabled: Bool
     public var diagnosticBannerEnabled: Bool
+    public var uiAudioFeedbackEnabled: Bool
+    public var hapticFeedbackEnabled: Bool
+    public var elevatedOverlayLevel: Bool
 
     public static let `default` = AgentSettings()
 
     public init(
         fallbackChordPreset: FallbackChordPreset = .viewMenu,
         diagnosticSoundEnabled: Bool = false,
-        diagnosticBannerEnabled: Bool = false
+        diagnosticBannerEnabled: Bool = false,
+        uiAudioFeedbackEnabled: Bool = true,
+        hapticFeedbackEnabled: Bool = true,
+        elevatedOverlayLevel: Bool = false
     ) {
         self.fallbackChordPreset = fallbackChordPreset
         self.diagnosticSoundEnabled = diagnosticSoundEnabled
         self.diagnosticBannerEnabled = diagnosticBannerEnabled
+        self.uiAudioFeedbackEnabled = uiAudioFeedbackEnabled
+        self.hapticFeedbackEnabled = hapticFeedbackEnabled
+        self.elevatedOverlayLevel = elevatedOverlayLevel
     }
 }
 
