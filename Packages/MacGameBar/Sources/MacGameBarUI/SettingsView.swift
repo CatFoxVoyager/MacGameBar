@@ -11,6 +11,111 @@ public struct SettingsView: View {
 
     public var body: some View {
         Form {
+            Section("Xbox Play") {
+                Picker("Streaming Backend", selection: xboxBackendBinding) {
+                    ForEach(XboxStreamingBackendKind.allCases) { kind in
+                        Text(LocalizedStringKey(kind.displayName)).tag(kind)
+                    }
+                }
+
+                LabeledContent("Active Runtime") {
+                    Text(LocalizedStringKey(coordinator.resolvedXboxBackend.resolved.displayName))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(activeXboxRuntimeColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(activeXboxRuntimeColor.opacity(0.14))
+                        )
+                }
+
+                if coordinator.resolvedXboxBackend.didFallback,
+                   let fallbackReason = coordinator.resolvedXboxBackend.fallbackReason,
+                   !fallbackReason.isEmpty {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .font(.caption)
+                        Text(LocalizedStringKey(fallbackReason))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                LabeledContent("Detected Browsers") {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(LocalizedStringKey(detectedBrowsersSummary))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.trailing)
+
+                            if coordinator.xboxRuntimeEnvironment.isGreenlightInstalled {
+                                Text("Greenlight.app detected")
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(.green)
+                            }
+                        }
+
+                        Button("Refresh") {
+                            coordinator.refreshXboxRuntimeEnvironment()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+
+                HStack {
+                    Toggle("Show Xbox Stream Guide Hint", isOn: showXboxGuideHintBinding)
+                    Spacer(minLength: 8)
+                    Button("Preview Hint Badge") {
+                        coordinator.previewXboxGuideHint()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+
+                Text("Displays a brief non-activating banner when entering Xbox Play reminding you that short Guide opens the Xbox Dashboard while Hold Guide or View + Menu summons MacGameBar.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        Button("Check Local Network") {
+                            coordinator.runRemotePlayDiagnostics()
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button("Open Local Network Settings…") {
+                            coordinator.openLocalNetworkSettings()
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    if coordinator.remotePlayDiagnosticState != .idle {
+                        HStack(alignment: .top, spacing: 6) {
+                            if case .probing = coordinator.remotePlayDiagnosticState {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .scaleEffect(0.75)
+                            } else {
+                                Image(systemName: remotePlayDiagnosticSymbol)
+                                    .foregroundStyle(remotePlayDiagnosticColor)
+                                    .font(.caption)
+                            }
+                            Text(LocalizedStringKey(coordinator.remotePlayDiagnosticState.detailMessage))
+                                .font(.caption)
+                                .foregroundStyle(remotePlayDiagnosticColor)
+                        }
+                    }
+
+                    Text("macOS Local Network Privacy must allow MacGameBar so Xbox Remote Play can discover and wake consoles on your home network.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             Section("Overlay & Feedback") {
                 Toggle("UI Focus Sound", isOn: uiAudioFeedbackBinding)
                 Toggle("Controller Haptics", isOn: hapticFeedbackBinding)
@@ -102,10 +207,65 @@ public struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(minWidth: 460, maxWidth: 460, minHeight: 560, maxHeight: 740)
         .onAppear {
             coordinator.refreshSystemStatuses()
+            coordinator.refreshXboxRuntimeEnvironment()
+        }
+    }
+
+    private var xboxBackendBinding: Binding<XboxStreamingBackendKind> {
+        Binding(
+            get: { coordinator.settings.xboxBackendKind },
+            set: { coordinator.updateXboxBackendKind($0) }
+        )
+    }
+
+    private var showXboxGuideHintBinding: Binding<Bool> {
+        Binding(
+            get: { coordinator.settings.showXboxGuideHint },
+            set: { coordinator.setShowXboxGuideHint($0) }
+        )
+    }
+
+    private var activeXboxRuntimeColor: Color {
+        switch coordinator.resolvedXboxBackend.resolved {
+        case .chromiumAppMode, .greenlightSidecar:
+            return .green
+        case .wkWebView:
+            return .blue
+        }
+    }
+
+    private var detectedBrowsersSummary: String {
+        let browsers = coordinator.xboxRuntimeEnvironment.installedChromiumBrowsers
+        if browsers.isEmpty {
+            return "None installed — using Built-in WebKit"
+        }
+        return browsers.map(\.displayName).joined(separator: ", ")
+    }
+
+    private var remotePlayDiagnosticSymbol: String {
+        switch coordinator.remotePlayDiagnosticState {
+        case .ready:
+            return "checkmark.circle.fill"
+        case .localNetworkDenied:
+            return "lock.shield.fill"
+        case .consoleUnreachable:
+            return "wifi.exclamationmark"
+        case .probing, .wakingConsole, .idle:
+            return "network"
+        }
+    }
+
+    private var remotePlayDiagnosticColor: Color {
+        switch coordinator.remotePlayDiagnosticState {
+        case .ready:
+            return .green
+        case .localNetworkDenied, .consoleUnreachable:
+            return .orange
+        case .probing, .wakingConsole, .idle:
+            return .secondary
         }
     }
 
