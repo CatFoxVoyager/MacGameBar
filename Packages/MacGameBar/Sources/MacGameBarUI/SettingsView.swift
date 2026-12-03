@@ -117,6 +117,16 @@ public struct SettingsView: View {
             }
 
             Section("Overlay & Feedback") {
+                Picker("Default Overlay Mode", selection: defaultOverlayStyleBinding) {
+                    ForEach(DefaultOverlayStyle.allCases) { style in
+                        Text(LocalizedStringKey(style.displayName)).tag(style)
+                    }
+                }
+
+                Text(LocalizedStringKey(coordinator.settings.defaultOverlayStyle.subtitle))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
                 Toggle("UI Focus Sound", isOn: uiAudioFeedbackBinding)
                 Toggle("Controller Haptics", isOn: hapticFeedbackBinding)
                 Toggle("Elevated Overlay Level (.screenSaver)", isOn: elevatedOverlayLevelBinding)
@@ -138,7 +148,7 @@ public struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Phase 1 Diagnostics") {
+            Section("Trigger Diagnostics") {
                 Toggle("Diagnostic Sound", isOn: diagnosticSoundBinding)
                 Toggle("Test Banner", isOn: diagnosticBannerBinding)
 
@@ -352,6 +362,13 @@ public struct SettingsView: View {
         Binding(
             get: { coordinator.settings.diagnosticBannerEnabled },
             set: { coordinator.setDiagnosticBannerEnabled($0) }
+        )
+    }
+
+    private var defaultOverlayStyleBinding: Binding<DefaultOverlayStyle> {
+        Binding(
+            get: { coordinator.settings.defaultOverlayStyle },
+            set: { coordinator.updateDefaultOverlayStyle($0) }
         )
     }
 

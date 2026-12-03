@@ -1048,7 +1048,7 @@ public struct CompactOverlayView: View {
     }
 
     private func syncFocusGraph() {
-        guard coordinator.overlayPresentation != .fullScreenHub else { return }
+        guard coordinator.overlayPresentation == .compactBar else { return }
 
         if isShowingRemotePlayDiagnosticBanner {
             coordinator.registerFocusGraph(
@@ -1153,10 +1153,12 @@ public struct CompactOverlayView: View {
 
     private var modeIndicatorLabel: LocalizedStringKey {
         switch coordinator.overlayPresentation {
+        case .ultraCompactStrip:
+            return "Ultra-Compact"
         case .fullScreenHub:
             return "Expanded Hub"
         case .compactBar, .hidden:
-            return "Compact Bar"
+            return "Compact Dashboard"
         }
     }
 

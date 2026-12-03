@@ -20,6 +20,7 @@ private enum DefaultsKey {
     static let hasCompletedOnboarding = "com.macgamebar.onboarding.hasCompletedOnboarding"
     static let macOSConflictAcknowledged = "com.macgamebar.onboarding.macOSConflictAcknowledged"
     static let steamConflictAcknowledged = "com.macgamebar.onboarding.steamConflictAcknowledged"
+    static let defaultOverlayStyle = "com.macgamebar.settings.defaultOverlayStyle"
 }
 
 @MainActor
@@ -263,6 +264,9 @@ public final class AgentCoordinator {
         let hasCompletedOnboarding = userDefaults.bool(forKey: DefaultsKey.hasCompletedOnboarding)
         let macOSConflictAcknowledged = userDefaults.bool(forKey: DefaultsKey.macOSConflictAcknowledged)
         let steamConflictAcknowledged = userDefaults.bool(forKey: DefaultsKey.steamConflictAcknowledged)
+        let persistedOverlayStyle = DefaultOverlayStyle(
+            persistedRawValue: userDefaults.string(forKey: DefaultsKey.defaultOverlayStyle)
+        )
 
         self.hasShownXboxGuideHintOnce = userDefaults.bool(forKey: DefaultsKey.xboxGuideHintShownOnce)
         self.lastXboxLaunchTimestamps = Self.loadXboxLaunchTimestamps(from: userDefaults)
@@ -287,10 +291,13 @@ public final class AgentCoordinator {
             showXboxGuideHint: showXboxGuideHint,
             hasCompletedOnboarding: hasCompletedOnboarding,
             macOSConflictAcknowledged: macOSConflictAcknowledged,
-            steamConflictAcknowledged: steamConflictAcknowledged
+            steamConflictAcknowledged: steamConflictAcknowledged,
+            defaultOverlayStyle: persistedOverlayStyle
         )
         self.triggerEngine = TriggerEngine(fallbackChordPreset: persistedPreset)
-        self.appStateMachine = AppStateMachine()
+        self.appStateMachine = AppStateMachine(
+            defaultSummonPresentation: persistedOverlayStyle.presentation
+        )
         resolvedOverlayController.setElevatedLevel(elevatedOverlay)
 
         self.permissionsStatus = resolvedPermissionsChecker.inputMonitoringStatus()
@@ -859,8 +866,15 @@ public final class AgentCoordinator {
         if overlayPresentation.isVisible {
             dismissOverlay()
         } else {
-            showOverlay(.compactBar)
+            showOverlay(settings.defaultOverlayStyle.presentation)
         }
+    }
+
+    public func updateDefaultOverlayStyle(_ style: DefaultOverlayStyle) {
+        settings.defaultOverlayStyle = style
+        userDefaults.set(style.rawValue, forKey: DefaultsKey.defaultOverlayStyle)
+        appStateMachine.defaultSummonPresentation = style.presentation
+        logger.info("Updated default overlay style to '\(style.rawValue, privacy: .public)'")
     }
 
     public func launchCatalogItem(_ item: GameCatalogItem) {
@@ -1294,6 +1308,16 @@ public final class AgentCoordinator {
     private func handleActivatedNode(_ nodeID: FocusNodeID, button: NavigationButton) {
         if nodeID.rawValue == "action.close" {
             dismissOverlay()
+            return
+        }
+
+        if nodeID.rawValue == "action.expand-compact" {
+            setOverlayPresentation(.compactBar)
+            return
+        }
+
+        if nodeID.rawValue == "action.expand-ultra-compact" {
+            setOverlayPresentation(.ultraCompactStrip)
             return
         }
 

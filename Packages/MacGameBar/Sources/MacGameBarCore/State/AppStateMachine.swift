@@ -7,6 +7,7 @@ public struct AppStateMachine: Sendable {
     public let drainDuration: TimeInterval
     public let timingEpsilon: TimeInterval
     public var longPressOpensFullScreenHub: Bool
+    public var defaultSummonPresentation: OverlayPresentation
     public private(set) var drainUntil: TimeInterval?
 
     public var focusedNodeID: FocusNodeID? {
@@ -35,7 +36,8 @@ public struct AppStateMachine: Sendable {
         navigationEngine: FocusNavigationEngine? = nil,
         drainDuration: TimeInterval = 0.120,
         timingEpsilon: TimeInterval = 1e-6,
-        longPressOpensFullScreenHub: Bool = false
+        longPressOpensFullScreenHub: Bool = false,
+        defaultSummonPresentation: OverlayPresentation = .compactBar
     ) {
         self.presentation = .hidden
         self.modal = .none
@@ -43,6 +45,7 @@ public struct AppStateMachine: Sendable {
         self.drainDuration = drainDuration
         self.timingEpsilon = timingEpsilon
         self.longPressOpensFullScreenHub = longPressOpensFullScreenHub
+        self.defaultSummonPresentation = defaultSummonPresentation.isVisible ? defaultSummonPresentation : .compactBar
         self.drainUntil = nil
     }
 
@@ -77,7 +80,7 @@ public struct AppStateMachine: Sendable {
             if event.kind == .guideLongPress && longPressOpensFullScreenHub {
                 target = .fullScreenHub
             } else {
-                target = .compactBar
+                target = defaultSummonPresentation.isVisible ? defaultSummonPresentation : .compactBar
             }
             return showOverlay(target, at: now)
         }
@@ -311,7 +314,11 @@ public struct AppStateMachine: Sendable {
                     presentation = .compactBar
                     effects.append(.presentOverlay(.compactBar))
                     effects.append(.playFeedback(.back))
-                } else if presentation == .compactBar {
+                } else if presentation == .compactBar && defaultSummonPresentation == .ultraCompactStrip {
+                    presentation = .ultraCompactStrip
+                    effects.append(.presentOverlay(.ultraCompactStrip))
+                    effects.append(.playFeedback(.back))
+                } else if presentation == .compactBar || presentation == .ultraCompactStrip {
                     presentation = .hidden
                     navigationEngine.resetHeldInputs()
                     drainUntil = now + drainDuration
@@ -328,7 +335,17 @@ public struct AppStateMachine: Sendable {
 
             case .expandToggle:
                 if case .none = modal {
-                    let toggled: OverlayPresentation = (presentation == .compactBar) ? .fullScreenHub : .compactBar
+                    let toggled: OverlayPresentation
+                    switch presentation {
+                    case .ultraCompactStrip:
+                        toggled = .compactBar
+                    case .compactBar:
+                        toggled = .fullScreenHub
+                    case .fullScreenHub:
+                        toggled = defaultSummonPresentation.isVisible ? defaultSummonPresentation : .compactBar
+                    case .hidden:
+                        toggled = defaultSummonPresentation.isVisible ? defaultSummonPresentation : .compactBar
+                    }
                     presentation = toggled
                     effects.append(.presentOverlay(toggled))
                     effects.append(.playFeedback(.focusMove))

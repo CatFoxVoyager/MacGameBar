@@ -6,6 +6,8 @@ import MacGameBarCore
 
 @MainActor
 public final class OverlayPanelController {
+    private static let ultraCompactTargetSize = NSSize(width: 1060, height: 114)
+    private static let ultraCompactTopMargin: CGFloat = 24
     private static let compactTargetSize = NSSize(width: 1020, height: 660)
     private static let compactOverscanMargin: CGFloat = 48
     private static let fullScreenOverscanMargin: CGFloat = 24
@@ -273,6 +275,21 @@ public final class OverlayPanelController {
         switch presentation {
         case .hidden:
             return .zero
+
+        case .ultraCompactStrip:
+            let insetBounds = screen.visibleFrame.insetBy(
+                dx: Self.compactOverscanMargin,
+                dy: Self.ultraCompactTopMargin
+            )
+            let safeBounds = (insetBounds.width > 0 && insetBounds.height > 0)
+                ? insetBounds
+                : screen.visibleFrame
+
+            let width = min(Self.ultraCompactTargetSize.width, max(1, safeBounds.width)).rounded()
+            let height = min(Self.ultraCompactTargetSize.height, max(1, safeBounds.height)).rounded()
+            let originX = (safeBounds.midX - (width / 2.0)).rounded()
+            let originY = (safeBounds.maxY - height).rounded()
+            return NSRect(x: originX, y: originY, width: width, height: height)
 
         case .compactBar:
             let insetBounds = screen.visibleFrame.insetBy(

@@ -215,11 +215,59 @@ public struct FocusGraph: Equatable, Sendable {
 
 public enum OverlayPresentation: String, Equatable, Hashable, Sendable {
     case hidden
+    case ultraCompactStrip
     case compactBar
     case fullScreenHub
 
     public var isVisible: Bool {
         self != .hidden
+    }
+}
+
+public enum DefaultOverlayStyle: String, CaseIterable, Identifiable, Equatable, Hashable, Sendable, Codable {
+    case ultraCompactStrip
+    case compactBar
+
+    public static let defaultStyle: DefaultOverlayStyle = .ultraCompactStrip
+
+    public var id: String {
+        rawValue
+    }
+
+    public var displayName: String {
+        switch self {
+        case .ultraCompactStrip:
+            return "Ultra-Compact Bar"
+        case .compactBar:
+            return "Compact Dashboard"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .ultraCompactStrip:
+            return "Floating top strip (Windows Game Bar style) — press Y to expand"
+        case .compactBar:
+            return "Full dashboard with Active Sessions, Quick Launch, and Continue Playing"
+        }
+    }
+
+    public var presentation: OverlayPresentation {
+        switch self {
+        case .ultraCompactStrip:
+            return .ultraCompactStrip
+        case .compactBar:
+            return .compactBar
+        }
+    }
+
+    public init(persistedRawValue: String?) {
+        if let rawValue = persistedRawValue,
+           let parsed = DefaultOverlayStyle(rawValue: rawValue) {
+            self = parsed
+        } else {
+            self = .defaultStyle
+        }
     }
 }
 

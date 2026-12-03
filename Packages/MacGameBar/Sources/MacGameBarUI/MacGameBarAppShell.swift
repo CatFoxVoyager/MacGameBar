@@ -12,10 +12,14 @@ public struct OverlayContainerView: View {
 
     public var body: some View {
         ZStack {
-            if coordinator.overlayPresentation == .fullScreenHub {
+            switch coordinator.overlayPresentation {
+            case .ultraCompactStrip:
+                UltraCompactBarView(coordinator: coordinator)
+                    .transition(.opacity)
+            case .fullScreenHub:
                 FullScreenHubView(coordinator: coordinator)
                     .transition(.opacity)
-            } else {
+            case .compactBar, .hidden:
                 CompactOverlayView(coordinator: coordinator)
                     .transition(.opacity)
             }

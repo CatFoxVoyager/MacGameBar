@@ -219,12 +219,28 @@ public struct FocusNavigationEngine: Sendable {
             }
 
             if !prompts.contains(where: { $0.button == .y }) {
-                let expandLabel = presentation == .compactBar ? "Expand Hub" : "Compact Bar"
+                let expandLabel: String
+                switch presentation {
+                case .ultraCompactStrip:
+                    expandLabel = "Dashboard"
+                case .compactBar:
+                    expandLabel = "Expand Hub"
+                case .fullScreenHub:
+                    expandLabel = "Compact Bar"
+                case .hidden:
+                    expandLabel = "Expand"
+                }
                 prompts.append(XboxGlyphPrompt(button: .y, label: expandLabel, isEmphasized: false))
             }
 
             if !prompts.contains(where: { $0.button == .b }) {
-                let backLabel = presentation == .compactBar ? "Close" : "Back"
+                let backLabel: String
+                switch presentation {
+                case .ultraCompactStrip, .compactBar:
+                    backLabel = "Close"
+                case .fullScreenHub, .hidden:
+                    backLabel = "Back"
+                }
                 prompts.append(XboxGlyphPrompt(button: .b, label: backLabel, isEmphasized: false))
             }
 
