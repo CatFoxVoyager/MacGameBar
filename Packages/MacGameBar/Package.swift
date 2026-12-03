@@ -28,6 +28,7 @@ let package = Package(
                 .linkedFramework("CoreHaptics"),
                 .linkedFramework("GameController"),
                 .linkedFramework("IOKit"),
+                .linkedFramework("ImageIO"),
                 .linkedFramework("ServiceManagement")
             ]
         ),
