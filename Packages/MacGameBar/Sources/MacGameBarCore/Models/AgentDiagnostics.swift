@@ -70,3 +70,45 @@ public enum ApplicationInstallLocation {
             || normalizedBundlePath.hasPrefix(userApplicationsPrefix)
     }
 }
+
+public struct LoginItemStateController: Sendable {
+    private let manager: any LoginItemManaging
+    public private(set) var status: LoginItemStatus
+    public private(set) var lastErrorDescription: String?
+
+    public var isEnabled: Bool {
+        status == .enabled
+    }
+
+    public var needsApprovalBanner: Bool {
+        status == .requiresApproval
+    }
+
+    public init(manager: any LoginItemManaging) {
+        self.manager = manager
+        self.status = manager.currentStatus()
+        self.lastErrorDescription = nil
+    }
+
+    @discardableResult
+    public mutating func refresh() -> LoginItemStatus {
+        status = manager.currentStatus()
+        return status
+    }
+
+    @discardableResult
+    public mutating func setEnabled(_ enabled: Bool) -> LoginItemStatus {
+        do {
+            try manager.setEnabled(enabled)
+            lastErrorDescription = nil
+        } catch {
+            lastErrorDescription = error.localizedDescription
+        }
+        status = manager.currentStatus()
+        return status
+    }
+
+    public func openLoginItemsSettings() {
+        manager.openLoginItemsSettings()
+    }
+}
