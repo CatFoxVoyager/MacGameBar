@@ -25,6 +25,7 @@ let package = Package(
             path: "Sources/MacGameBarMacOS",
             linkerSettings: [
                 .linkedFramework("AppKit"),
+                .linkedFramework("CoreHaptics"),
                 .linkedFramework("GameController"),
                 .linkedFramework("IOKit"),
                 .linkedFramework("ServiceManagement")
