@@ -431,7 +431,7 @@ public struct ActiveSessionStripView: View {
     }
 
     private func metadataSubtitle(for session: ActiveGameSession) -> LocalizedStringKey {
-        if let backend = session.backendDisplayName, !backend.isEmpty {
+        if session.ecosystem != .steam, let backend = session.backendDisplayName, !backend.isEmpty {
             return "\(backend) • Short Guide: Xbox Dashboard • Hold Guide: MacGameBar"
         }
 
