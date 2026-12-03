@@ -13,6 +13,13 @@ public final class MacGameBarAppDelegate: NSObject, NSApplicationDelegate {
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        coordinator.registerFocusGraph(CompactOverlayView.defaultFocusGraph(), preservingFocus: false)
+        coordinator.configureOverlayContent { [coordinator] in
+            let hostingView = NSHostingView(rootView: CompactOverlayView(coordinator: coordinator))
+            hostingView.sizingOptions = []
+            hostingView.wantsLayer = true
+            return hostingView
+        }
         coordinator.start()
     }
 

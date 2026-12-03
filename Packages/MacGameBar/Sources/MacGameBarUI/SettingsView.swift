@@ -11,6 +11,16 @@ public struct SettingsView: View {
 
     public var body: some View {
         Form {
+            Section("Overlay & Feedback") {
+                Toggle("UI Focus Sound", isOn: uiAudioFeedbackBinding)
+                Toggle("Controller Haptics", isOn: hapticFeedbackBinding)
+                Toggle("Elevated Overlay Level (.screenSaver)", isOn: elevatedOverlayLevelBinding)
+
+                Text("Keep UI Focus Sound and Controller Haptics on for couch navigation cues. Enable Elevated Overlay Level if a borderless Metal game renders above the default .statusBar overlay.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Fallback Trigger Chord") {
                 Picker("Fallback Chord", selection: fallbackChordBinding) {
                     ForEach(FallbackChordPreset.allCases) { preset in
@@ -97,6 +107,27 @@ public struct SettingsView: View {
         .onAppear {
             coordinator.refreshSystemStatuses()
         }
+    }
+
+    private var uiAudioFeedbackBinding: Binding<Bool> {
+        Binding(
+            get: { coordinator.settings.uiAudioFeedbackEnabled },
+            set: { coordinator.setUIAudioFeedbackEnabled($0) }
+        )
+    }
+
+    private var hapticFeedbackBinding: Binding<Bool> {
+        Binding(
+            get: { coordinator.settings.hapticFeedbackEnabled },
+            set: { coordinator.setHapticFeedbackEnabled($0) }
+        )
+    }
+
+    private var elevatedOverlayLevelBinding: Binding<Bool> {
+        Binding(
+            get: { coordinator.settings.elevatedOverlayLevel },
+            set: { coordinator.setElevatedOverlayLevel($0) }
+        )
     }
 
     private var fallbackChordBinding: Binding<FallbackChordPreset> {

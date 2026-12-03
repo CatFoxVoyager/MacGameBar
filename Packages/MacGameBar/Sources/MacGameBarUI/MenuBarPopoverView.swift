@@ -15,6 +15,8 @@ public struct MenuBarPopoverView: View {
         VStack(alignment: .leading, spacing: 12) {
             headerSection
 
+            overlayQuickActionSection
+
             Divider()
 
             controllersSection
@@ -75,6 +77,22 @@ public struct MenuBarPopoverView: View {
                         .fill((coordinator.isRunning ? Color.green : Color.secondary).opacity(0.14))
                 )
         }
+    }
+
+    private var overlayQuickActionSection: some View {
+        Button {
+            coordinator.toggleOverlay()
+        } label: {
+            Label(
+                coordinator.isOverlayVisible
+                    ? LocalizedStringKey("Hide Game Bar Overlay")
+                    : LocalizedStringKey("Show Game Bar Overlay"),
+                systemImage: "rectangle.on.rectangle.angled"
+            )
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.regular)
     }
 
     private var controllersSection: some View {
