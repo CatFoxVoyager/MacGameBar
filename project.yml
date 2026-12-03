@@ -1,0 +1,42 @@
+name: MacGameBar
+options:
+  bundleIdPrefix: com.macgamebar
+  deploymentTarget:
+    macOS: "15.0"
+  xcodeVersion: "16.4"
+
+packages:
+  MacGameBar:
+    path: Packages/MacGameBar
+
+targets:
+  MacGameBar:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes:
+          - "Info.plist"
+          - "MacGameBar.entitlements"
+    info:
+      path: App/Info.plist
+    entitlements:
+      path: App/MacGameBar.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macgamebar.MacGameBar
+        PRODUCT_NAME: MacGameBar
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        ARCHS: arm64
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+    dependencies:
+      - package: MacGameBar
+        product: MacGameBarCore
+      - package: MacGameBar
+        product: MacGameBarMacOS
+      - package: MacGameBar
+        product: MacGameBarUI

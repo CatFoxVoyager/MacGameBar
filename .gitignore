@@ -1,0 +1,21 @@
+# SwiftPM & Xcode build outputs
+.build/
+.swiftpm/
+build/
+dist/
+DerivedData/
+*.app
+*.app.zip
+
+# Generated Xcode project (always regenerate via `xcodegen generate`)
+MacGameBar.xcodeproj/
+xcuserdata/
+*.xcuserstate
+
+# Local signing certificates & private keys (never commit secrets)
+*.p12
+*.key
+*.crt
+
+# macOS Finder metadata
+.DS_Store
