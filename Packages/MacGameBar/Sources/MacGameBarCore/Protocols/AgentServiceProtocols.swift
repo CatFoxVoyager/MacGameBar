@@ -1,0 +1,35 @@
+import Foundation
+
+public protocol ControllerInputServing: Sendable {
+    var signalStream: AsyncStream<RawInputSignal> { get }
+    var controllersStream: AsyncStream<[ControllerSnapshot]> { get }
+    func start()
+    func stop()
+    func refreshHIDMonitoring()
+}
+
+public enum InputMonitoringStatus: String, Equatable, Sendable {
+    case granted
+    case denied
+    case unknown
+}
+
+public protocol PermissionsChecking: Sendable {
+    func inputMonitoringStatus() -> InputMonitoringStatus
+    func requestInputMonitoringAccess() -> Bool
+    func openInputMonitoringSettings()
+    func openGameControllerSettings()
+}
+
+public enum LoginItemStatus: String, Equatable, Sendable {
+    case notRegistered
+    case enabled
+    case requiresApproval
+    case notFound
+}
+
+public protocol LoginItemManaging: Sendable {
+    func currentStatus() -> LoginItemStatus
+    func setEnabled(_ enabled: Bool) throws
+    func openLoginItemsSettings()
+}
