@@ -26,5 +26,7 @@
     <true/>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 MacGameBar Contributors. MIT License.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>MacGameBar uses the local network to discover and wake your home Xbox console for Xbox Remote Play streaming.</string>
 </dict>
 </plist>

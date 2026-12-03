@@ -29,7 +29,9 @@ let package = Package(
                 .linkedFramework("GameController"),
                 .linkedFramework("IOKit"),
                 .linkedFramework("ImageIO"),
-                .linkedFramework("ServiceManagement")
+                .linkedFramework("Network"),
+                .linkedFramework("ServiceManagement"),
+                .linkedFramework("WebKit")
             ]
         ),
         .target(
