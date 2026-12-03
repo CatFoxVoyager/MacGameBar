@@ -29,10 +29,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Xbox Play — Cloud Gaming & Remote Play (`XBOX`)
 
-- [ ] **XBOX-01**: User can launch Xbox Cloud Gaming (`xbox.com/play`) directly into a chromeless full-screen session with persistent Microsoft sign-in across reboots and full controller + rumble passthrough
-- [ ] **XBOX-02**: User can launch Xbox Remote Play (`xbox.com/remoteplay`) to stream from a local Xbox console in chromeless full-screen with controller-readable wake/connection status and macOS Local Network Privacy diagnostics
-- [ ] **XBOX-03**: System isolates Xbox streaming behind a pluggable `SessionRunner` interface defaulting to an isolated Chromium/Edge `--app --start-fullscreen --user-data-dir` container, with a hardened built-in `WKWebView` fallback and optional Greenlight sidecar detection
-- [ ] **XBOX-04**: User benefits from context-aware Guide button arbitration inside active Xbox streams (short Guide press opens the in-stream Xbox Dashboard; long-press Guide or `View + Menu` summons MacGameBar, with a first-launch hint badge)
+- [x] **XBOX-01**: User can launch Xbox Cloud Gaming (`xbox.com/play`) directly into a chromeless full-screen session with persistent Microsoft sign-in across reboots and full controller + rumble passthrough
+- [x] **XBOX-02**: User can launch Xbox Remote Play (`xbox.com/remoteplay`) to stream from a local Xbox console in chromeless full-screen with controller-readable wake/connection status and macOS Local Network Privacy diagnostics
+- [x] **XBOX-03**: System isolates Xbox streaming behind a pluggable `SessionRunner` interface defaulting to an isolated Chromium/Edge `--app --start-fullscreen --user-data-dir` container, with a hardened built-in `WKWebView` fallback and optional Greenlight sidecar detection
+- [x] **XBOX-04**: User benefits from context-aware Guide button arbitration inside active Xbox streams (short Guide press opens the in-stream Xbox Dashboard; long-press Guide or `View + Menu` summons MacGameBar, with a first-launch hint badge)
 
 ### Steam Integration (`STEAM`)
 
@@ -102,10 +102,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-02 | Phase 5 | Pending |
 | UI-03 | Phase 5 | Pending |
 | UI-04 | Phase 2 | Complete |
-| XBOX-01 | Phase 4 | Pending |
-| XBOX-02 | Phase 4 | Pending |
-| XBOX-03 | Phase 4 | Pending |
-| XBOX-04 | Phase 4 | Pending |
+| XBOX-01 | Phase 4 | Complete |
+| XBOX-02 | Phase 4 | Complete |
+| XBOX-03 | Phase 4 | Complete |
+| XBOX-04 | Phase 4 | Complete |
 | STEAM-01 | Phase 3 | Complete |
 | STEAM-02 | Phase 3 | Complete |
 | STEAM-03 | Phase 3 | Complete |

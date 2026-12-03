@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 4
 current_phase_name: Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration
 status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-12-03T11:51:29.765Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-12-03T11:58:49.315Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 1 execution started
-state_head: 5e7d083479814f0d07b6d9c9a9b82acffdd8681e
+state_head: 6f0c6265e0710b150402a9a393f0240682c3d694
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 14
-  completed_plans: 12
+  completed_plans: 13
   percent: 0
 ---
 
@@ -67,6 +67,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03-steam-library-discovery-artwork-one-press-launching P02 | 5min | 2 tasks | 6 files |
 | Phase 03-steam-library-discovery-artwork-one-press-launching P03 | 4min | 2 tasks | 2 files |
 | Phase 04-xbox-play-cloud-gaming-remote-play-guide-arbitration P01 | 4min | 2 tasks | 8 files |
+| Phase 04-xbox-play-cloud-gaming-remote-play-guide-arbitration P02 | 5 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -97,6 +98,9 @@ Recent architectural decisions from research guiding v1 implementation:
 - [Phase 03]: Protected SteamGameProvider DispatchSource watchers and multi-consumer continuations with NSLock and gated AgentCoordinator launch progress updates with a monotonic launchGeneration counter
 - [Phase 03]: Used deterministic UTF-8 FNV-1a palette hashing in GameCoverCardView and dynamic 3-zone FocusGraph synchronization (.onChange of steamGames preserving focus) with explicit targetTitle cold-start launch progress banner in CompactOverlayView
 - [Phase 04]: Locked pure-Swift XboxPlayModels, strict HTTPS XboxAllowedDomainPolicy (URL + URLComponents userinfo rejection, single trailing-dot normalization), Edge->Chrome->Brave->Chromium->WebKit XboxBackendSelectionPolicy, and GuideArbitrationPolicy integrated into AppStateMachine with backward-compatible defaults
+- [Phase 04]: Encapsulated Greenlight NSWorkspace launch, PID capture, and termination observer inside a single @MainActor helper returning Sendable pid_t for Swift 6 strict concurrency
+- [Phase 04]: Guarded RemotePlayDiagnosticsService NWBrowser probing with an NSLock-protected ProbeCompletionBox and withTaskCancellationHandler for strict one-shot continuation resumption
+- [Phase 04]: Paused Xbox Remote Play launch on blocking LAN diagnostics while providing xbox.diag.launch-anyway escape hatch for non-Bonjour VLANs
 
 ### Pending Todos
 
@@ -119,6 +123,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T11:51:29.274Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-12-03T11:58:48.646Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None
