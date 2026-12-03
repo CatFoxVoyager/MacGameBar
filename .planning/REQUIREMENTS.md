@@ -36,9 +36,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Steam Integration (`STEAM`)
 
-- [ ] **STEAM-01**: User can launch Steam Big Picture (or bring an existing Big Picture window to the foreground) with a single controller press, including a visible progress state during cold start
-- [ ] **STEAM-02**: System automatically discovers installed Steam games across internal and external drives (`libraryfolders.vdf`, `appmanifest_*.acf` with `StateFlags & 4`), filters non-game tools/redistributables, and sorts recently played games via `localconfig.vdf`
-- [ ] **STEAM-03**: User sees local box art for discovered Steam games (`appcache/librarycache/` hashed & legacy layouts with CDN cache + clean typographic fallback) and can launch any game in one controller press (`steam://rungameid/<AppID>`)
+- [x] **STEAM-01**: User can launch Steam Big Picture (or bring an existing Big Picture window to the foreground) with a single controller press, including a visible progress state during cold start
+- [x] **STEAM-02**: System automatically discovers installed Steam games across internal and external drives (`libraryfolders.vdf`, `appmanifest_*.acf` with `StateFlags & 4`), filters non-game tools/redistributables, and sorts recently played games via `localconfig.vdf`
+- [x] **STEAM-03**: User sees local box art for discovered Steam games (`appcache/librarycache/` hashed & legacy layouts with CDN cache + clean typographic fallback) and can launch any game in one controller press (`steam://rungameid/<AppID>`)
 
 ### Session Lifecycle Management (`SESS`)
 
@@ -106,9 +106,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | XBOX-02 | Phase 4 | Pending |
 | XBOX-03 | Phase 4 | Pending |
 | XBOX-04 | Phase 4 | Pending |
-| STEAM-01 | Phase 3 | Pending |
-| STEAM-02 | Phase 3 | Pending |
-| STEAM-03 | Phase 3 | Pending |
+| STEAM-01 | Phase 3 | Complete |
+| STEAM-02 | Phase 3 | Complete |
+| STEAM-03 | Phase 3 | Complete |
 | SESS-01 | Phase 5 | Pending |
 | SESS-02 | Phase 5 | Pending |
 | SESS-03 | Phase 5 | Pending |

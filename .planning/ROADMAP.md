@@ -81,14 +81,14 @@ Plans:
   1. User launches Steam Big Picture (or brings an existing Big Picture window to the foreground) with a single controller press, seeing a clear progress state during Steam cold starts.
   2. User sees installed Steam games discovered automatically across internal and external drives (`libraryfolders.vdf`, `appmanifest_*.acf` with `StateFlags & 4`), with non-game tools/redistributables filtered out and recently played games sorted via `localconfig.vdf`.
   3. User sees local box art for discovered Steam games (`appcache/librarycache/` hashed and legacy layouts with CDN cache and clean typographic fallback) and launches any game in one controller press (`steam://rungameid/<AppID>`).
-**Plans:** 1/3 plans executed
+**Plans:** 2/3 plans executed
 
 Plans:
 **Wave 1**
 - [x] 03-01-PLAN.md — Pure-Swift GameCatalogModels, VDFParser, SteamManifestParser, SteamArtworkLocator, and 3 Swift Testing suites in MacGameBarCore
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 03-02-PLAN.md — ImageIO ArtworkCacheService, multi-volume DispatchSource SteamGameProvider, resilient SteamLauncherService, and AgentCoordinator wiring
+- [x] 03-02-PLAN.md — ImageIO ArtworkCacheService, multi-volume DispatchSource SteamGameProvider, resilient SteamLauncherService, and AgentCoordinator wiring
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 03-03-PLAN.md — Async GameCoverCardView with typographic fallback, live CompactOverlayView Steam strip & cold-start progress banner, and full signed bundle gate
@@ -141,7 +141,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Native Agent Foundation & Dual-Layer Controller Engine | 5/5 | In Progress | - |
 | 2. Translucent Game Bar Overlay, Gamepad Navigation & Input Isolation | 3/3 | In Progress | - |
-| 3. Steam Library Discovery, Artwork & One-Press Launching | 1/3 | In Progress | - |
+| 3. Steam Library Discovery, Artwork & One-Press Launching | 2/3 | In Progress | - |
 | 4. Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration | 0/TBD | Not started | - |
 | 5. Unified Couch Hub & Session Lifecycle Control | 0/TBD | Not started | - |
 | 6. Guided Onboarding Wizard & Open-Source Release Packaging | 0/TBD | Not started | - |

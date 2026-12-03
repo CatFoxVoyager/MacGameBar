@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Steam Library Discovery, Artwork & One-Press Launching
 status: executing
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-12-03T11:18:44.887Z"
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-12-03T11:26:23.366Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 1 execution started
-state_head: 2918e2db7e39490224fc6b9209b51d891d09d673
+state_head: 0629791c0a9f94d35545ac2fe1b3b05dcf95a2a2
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
   percent: 0
 ---
 
@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 3 (Steam Library Discovery, Artwork & One-Press Launching) — EXECUTING
-Plan: 1 of 3 complete (ready for 03-02-PLAN.md)
-Status: Executing
+Plan: 2 of 3 complete (ready for 03-02-PLAN.md)
+Status: Ready to execute
 Last activity: 2026-12-03 — Completed 03-01-PLAN.md
 
 Progress: [░░░░░░░░░░] 0%
@@ -64,6 +64,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02-translucent-game-bar-overlay-gamepad-navigation-input-isolat P02 | 5min | 2 tasks | 7 files |
 | Phase 02-translucent-game-bar-overlay-gamepad-navigation-input-isolat P03 | 4min | 2 tasks | 8 files |
 | Phase 03-steam-library-discovery-artwork-one-press-launching P01 | 5min | 2 tasks | 7 files |
+| Phase 03-steam-library-discovery-artwork-one-press-launching P02 | 5min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -90,6 +91,8 @@ Recent architectural decisions from research guiding v1 implementation:
 - [Phase 02]: Pre-registered CompactOverlayView.defaultFocusGraph() in MacGameBarAppDelegate before coordinator.start() so first controller summon initializes focus deterministically
 - [Phase 02]: Gated CompactOverlayView header TimelineView clock behind coordinator.isOverlayVisible so hidden overlay incurs zero periodic SwiftUI frame updates
 - [Phase 03]: Implemented Foundation-only VDFParser (64-level depth cap, BOM, comments vs quoted URLs), multi-volume SteamManifestParser (StateFlags bit 4, SteamAppFilter, LastPlayed + local timestamp merge), priority SteamArtworkLocator, and positive appID URL guard in GameCatalogModels
+- [Phase 03]: Returned Sendable CGImage from ArtworkCacheService detached utility worker to @MainActor loadImage(for:) for Swift 6 safety while keeping ImageIO decoding and HTTPS CDN fetches off-main-actor
+- [Phase 03]: Protected SteamGameProvider DispatchSource watchers and multi-consumer continuations with NSLock and gated AgentCoordinator launch progress updates with a monotonic launchGeneration counter
 
 ### Pending Todos
 
@@ -112,6 +115,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T11:18:44.606Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-12-03T11:26:22.906Z
+Stopped at: Completed 03-02-PLAN.md
 Resume file: None
