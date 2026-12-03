@@ -28,5 +28,11 @@
     <string>Copyright © 2026 MacGameBar Contributors. MIT License.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>MacGameBar uses the local network to discover and wake your home Xbox console for Xbox Remote Play streaming.</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUFeedURL</key>
+    <string>https://github.com/macgamebar/macgamebar/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>REPLACE_WITH_SPARKLE_PUBLIC_ED25519_KEY</string>
 </dict>
 </plist>
