@@ -9,18 +9,23 @@ public struct CompactOverlayView: View {
         public static let xboxCloud: FocusNodeID = "launcher.xbox-cloud"
         public static let xboxRemote: FocusNodeID = "launcher.xbox-remote"
         public static let steamBigPicture: FocusNodeID = "launcher.steam-big-picture"
+        public static let expandHub: FocusNodeID = "action.expand-hub"
         public static let steamLibrary: FocusNodeID = "launcher.steam-library"
         public static let steamEmptyRescan: FocusNodeID = "steam.empty-rescan"
 
         public static func steamGameNodeID(appID: Int) -> FocusNodeID {
             FocusNodeID(rawValue: "steam.game.\(appID)")
         }
+
+        public static func continuePlayingNodeID(for item: GameCatalogItem) -> FocusNodeID {
+            FocusNodeID(rawValue: "continue.\(item.id)")
+        }
     }
 
     private enum ZoneID {
         static let session = "zone.session"
         static let launchers = "zone.launchers"
-        static let steamGames = "zone.steam-games"
+        static let continuePlaying = "zone.continue-playing"
     }
 
     private struct LauncherCardModel: Identifiable {
@@ -38,12 +43,13 @@ public struct CompactOverlayView: View {
         self.coordinator = coordinator
     }
 
-    public static func defaultFocusGraph(steamGames: [GameCatalogItem] = []) -> FocusGraph {
-        let sessionZone = FocusZone(
-            id: ZoneID.session,
-            title: "Active Session",
-            layout: .horizontalStrip,
-            nodes: [
+    public static func defaultFocusGraph(
+        activeSessions: [ActiveGameSession] = [],
+        continuePlayingItems: [GameCatalogItem] = []
+    ) -> FocusGraph {
+        let sessionLeadingNodes: [FocusNode]
+        if activeSessions.isEmpty {
+            sessionLeadingNodes = [
                 FocusNode(
                     id: NodeID.activeSession,
                     title: "Active Session",
@@ -52,21 +58,41 @@ public struct CompactOverlayView: View {
                         XboxGlyphPrompt(button: .a, label: "Test Focus Trap", isEmphasized: true),
                         XboxGlyphPrompt(button: .x, label: "Details")
                     ]
-                ),
-                FocusNode(
-                    id: NodeID.closeOverlay,
-                    title: "Close Overlay",
-                    isEnabled: true,
-                    contextualPrompts: [
-                        XboxGlyphPrompt(button: .a, label: "Close Overlay", isEmphasized: true)
-                    ]
                 )
             ]
+        } else {
+            sessionLeadingNodes = activeSessions.map { session in
+                FocusNode(
+                    id: ActiveSessionStripView.sessionNodeID(for: session.id),
+                    title: session.title,
+                    isEnabled: true,
+                    contextualPrompts: [
+                        XboxGlyphPrompt(button: .a, label: "Switch / Resume", isEmphasized: true),
+                        XboxGlyphPrompt(button: .x, label: "Quit")
+                    ]
+                )
+            }
+        }
+
+        let closeNode = FocusNode(
+            id: NodeID.closeOverlay,
+            title: "Close Overlay",
+            isEnabled: true,
+            contextualPrompts: [
+                XboxGlyphPrompt(button: .a, label: "Close Overlay", isEmphasized: true)
+            ]
+        )
+
+        let sessionZone = FocusZone(
+            id: ZoneID.session,
+            title: "Active Sessions",
+            layout: .horizontalStrip,
+            nodes: sessionLeadingNodes + [closeNode]
         )
 
         let launchersZone = FocusZone(
             id: ZoneID.launchers,
-            title: "Quick Launchers",
+            title: "Quick Shortcuts",
             layout: .grid(columns: 2),
             nodes: [
                 FocusNode(
@@ -97,31 +123,29 @@ public struct CompactOverlayView: View {
                     ]
                 ),
                 FocusNode(
-                    id: NodeID.steamLibrary,
-                    title: "Installed Steam Games",
+                    id: NodeID.expandHub,
+                    title: "Full-Screen Hub",
                     isEnabled: true,
                     contextualPrompts: [
-                        XboxGlyphPrompt(button: .a, label: "Rescan Steam", isEmphasized: true),
-                        XboxGlyphPrompt(button: .x, label: "Rescan Steam")
+                        XboxGlyphPrompt(button: .a, label: "Expand Hub", isEmphasized: true)
                     ]
                 )
             ]
         )
 
-        let discoveredSteamNodes: [FocusNode] = steamGames.compactMap { game in
-            guard let appID = game.steamAppID, appID > 0 else { return nil }
-            return FocusNode(
-                id: NodeID.steamGameNodeID(appID: appID),
-                title: game.title,
+        let continueNodes: [FocusNode] = continuePlayingItems.map { item in
+            FocusNode(
+                id: NodeID.continuePlayingNodeID(for: item),
+                title: item.title,
                 isEnabled: true,
                 contextualPrompts: [
                     XboxGlyphPrompt(button: .a, label: "Launch", isEmphasized: true),
-                    XboxGlyphPrompt(button: .x, label: "Rescan")
+                    XboxGlyphPrompt(button: .x, label: secondaryPromptLabel(for: item.ecosystem))
                 ]
             )
         }
 
-        let steamLibraryNodes: [FocusNode] = discoveredSteamNodes.isEmpty
+        let resolvedContinueNodes: [FocusNode] = continueNodes.isEmpty
             ? [
                 FocusNode(
                     id: NodeID.steamEmptyRescan,
@@ -133,22 +157,30 @@ public struct CompactOverlayView: View {
                     ]
                 )
             ]
-            : discoveredSteamNodes
+            : continueNodes
 
-        let steamGamesZone = FocusZone(
-            id: ZoneID.steamGames,
-            title: "Steam Library",
+        let continuePlayingZone = FocusZone(
+            id: ZoneID.continuePlaying,
+            title: "Continue Playing",
             layout: .horizontalStrip,
-            nodes: steamLibraryNodes
+            nodes: resolvedContinueNodes
         )
 
         return FocusGraph(
-            zones: [sessionZone, launchersZone, steamGamesZone],
-            initialFocusID: NodeID.activeSession,
+            zones: [sessionZone, launchersZone, continuePlayingZone],
+            initialFocusID: sessionLeadingNodes.first?.id ?? NodeID.activeSession,
             defaultPrompts: [
                 XboxGlyphPrompt(button: .a, label: "Select", isEmphasized: true)
             ]
         )
+    }
+
+    public static func defaultFocusGraph(steamGames: [GameCatalogItem]) -> FocusGraph {
+        let unified = UnifiedLibraryService.continuePlayingItems(
+            steamGames: steamGames,
+            lastXboxLaunchTimestamps: [:]
+        )
+        return defaultFocusGraph(activeSessions: [], continuePlayingItems: unified)
     }
 
     public var body: some View {
@@ -163,7 +195,7 @@ public struct CompactOverlayView: View {
                     sectionTabsStrip
                     activeSessionZone
                     quickLaunchersZone
-                    steamLibraryZone
+                    continuePlayingZone
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 16)
@@ -236,8 +268,20 @@ public struct CompactOverlayView: View {
         .onAppear {
             syncFocusGraph()
         }
-        .onChange(of: coordinator.steamGames) { _, updatedGames in
-            syncFocusGraph(steamGames: updatedGames)
+        .onChange(of: coordinator.overlayPresentation) { _, _ in
+            syncFocusGraph()
+        }
+        .onChange(of: coordinator.activeSessions) { _, _ in
+            syncFocusGraph()
+        }
+        .onChange(of: coordinator.steamGames) { _, _ in
+            syncFocusGraph()
+        }
+        .onChange(of: coordinator.lastXboxLaunchTimestamps) { _, _ in
+            syncFocusGraph()
+        }
+        .onChange(of: coordinator.steamBigPictureLastPlayed) { _, _ in
+            syncFocusGraph()
         }
         .onChange(of: coordinator.remotePlayDiagnosticState) { _, _ in
             syncFocusGraph()
@@ -275,18 +319,19 @@ public struct CompactOverlayView: View {
 
         let steamBigPictureBadge: LocalizedStringKey = coordinator.isSteamInstalled ? "Ready" : "Not Found"
 
-        let steamLibrarySubtitle: LocalizedStringKey
+        let expandHubSubtitle: LocalizedStringKey
         if coordinator.isScanningSteamLibrary {
-            steamLibrarySubtitle = "Scanning Steam libraries..."
+            expandHubSubtitle = "Scanning Steam libraries..."
         } else if gameCount == 1 {
-            steamLibrarySubtitle = "1 installed game ready to launch"
+            expandHubSubtitle = "Browse 1 Steam game & Xbox Play in 10-foot grid"
         } else if gameCount > 1 {
-            steamLibrarySubtitle = "\(gameCount) installed games ready to launch"
+            expandHubSubtitle = "Browse \(gameCount) Steam games & Xbox Play in 10-foot grid"
         } else {
-            steamLibrarySubtitle = "Press A or X to scan local and external drives"
+            expandHubSubtitle = "Open 10-foot Library Hub for Steam, Xbox & Active Sessions"
         }
 
-        let steamLibraryBadge: LocalizedStringKey = gameCount > 0 ? "\(gameCount)" : "Scan"
+        let hubTotalCount = coordinator.hubCatalogItems(for: .continuePlaying).count
+        let expandHubBadge: LocalizedStringKey = hubTotalCount > 0 ? "\(hubTotalCount) Items" : "Hub"
 
         return [
             LauncherCardModel(
@@ -295,7 +340,7 @@ public struct CompactOverlayView: View {
                 subtitle: xboxCloudSubtitle,
                 symbolName: "cloud.fill",
                 badge: xboxCloudBadge,
-                tint: Color(red: 0.16, green: 0.84, blue: 0.48)
+                tint: GameCoverCardView.xboxCloudAccentColor
             ),
             LauncherCardModel(
                 id: NodeID.xboxRemote,
@@ -303,7 +348,7 @@ public struct CompactOverlayView: View {
                 subtitle: xboxRemoteSubtitle,
                 symbolName: "tv.and.mediabox",
                 badge: xboxRemoteBadge,
-                tint: Color(red: 0.22, green: 0.78, blue: 0.62)
+                tint: GameCoverCardView.xboxRemotePlayAccentColor
             ),
             LauncherCardModel(
                 id: NodeID.steamBigPicture,
@@ -314,11 +359,11 @@ public struct CompactOverlayView: View {
                 tint: GameCoverCardView.steamAccentColor
             ),
             LauncherCardModel(
-                id: NodeID.steamLibrary,
-                title: "Installed Steam Games",
-                subtitle: steamLibrarySubtitle,
+                id: NodeID.expandHub,
+                title: "Full-Screen Hub",
+                subtitle: expandHubSubtitle,
                 symbolName: "square.grid.2x2.fill",
-                badge: steamLibraryBadge,
+                badge: expandHubBadge,
                 tint: Color(red: 0.46, green: 0.56, blue: 0.96)
             )
         ]
@@ -328,15 +373,24 @@ public struct CompactOverlayView: View {
         coordinator.steamGames.filter { ($0.steamAppID ?? 0) > 0 }
     }
 
-    private var firstSteamLibraryNodeID: FocusNodeID {
-        if let firstAppID = visibleSteamGames.first?.steamAppID, firstAppID > 0 {
-            return NodeID.steamGameNodeID(appID: firstAppID)
+    private var firstSessionZoneNodeID: FocusNodeID {
+        if let firstSession = coordinator.activeSessions.first {
+            return ActiveSessionStripView.sessionNodeID(for: firstSession.id)
+        }
+        return NodeID.activeSession
+    }
+
+    private var firstContinuePlayingNodeID: FocusNodeID {
+        if let firstItem = coordinator.continuePlayingItems.first {
+            return NodeID.continuePlayingNodeID(for: firstItem)
         }
         return NodeID.steamEmptyRescan
     }
 
     private var headerBar: some View {
-        HStack(spacing: 14) {
+        let activeCount = coordinator.activeSessions.count
+
+        return HStack(spacing: 14) {
             HStack(spacing: 10) {
                 Image(systemName: "gamecontroller.fill")
                     .font(.system(size: 20, weight: .bold))
@@ -360,6 +414,32 @@ public struct CompactOverlayView: View {
                     Capsule(style: .continuous)
                         .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
                 )
+
+            if activeCount > 0 {
+                Button {
+                    coordinator.focusNode(firstSessionZoneNodeID)
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(CouchFocusRingModifier.defaultAccentColor)
+                            .frame(width: 6, height: 6)
+                        Text("\(activeCount) Active")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.16))
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(CouchFocusRingModifier.defaultAccentColor.opacity(0.45), lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
 
             Spacer(minLength: 12)
 
@@ -435,22 +515,23 @@ public struct CompactOverlayView: View {
     }
 
     private var sectionTabsStrip: some View {
-        let steamCount = visibleSteamGames.count
+        let activeCount = coordinator.activeSessions.count
+        let continueCount = coordinator.continuePlayingItems.count
 
         return HStack(spacing: 10) {
             XboxGlyphBadge(button: .lb, isCompact: true)
 
             sectionTabPill(
-                title: "Active Session",
-                countBadge: nil,
+                title: "Active Sessions",
+                countBadge: activeCount > 0 ? activeCount : nil,
                 isActive: activeZoneID == ZoneID.session,
                 action: {
-                    coordinator.focusNode(NodeID.activeSession)
+                    coordinator.focusNode(firstSessionZoneNodeID)
                 }
             )
 
             sectionTabPill(
-                title: "Quick Launchers",
+                title: "Quick Shortcuts",
                 countBadge: nil,
                 isActive: activeZoneID == ZoneID.launchers,
                 action: {
@@ -459,11 +540,11 @@ public struct CompactOverlayView: View {
             )
 
             sectionTabPill(
-                title: "Steam Library",
-                countBadge: steamCount > 0 ? steamCount : nil,
-                isActive: activeZoneID == ZoneID.steamGames,
+                title: "Continue Playing",
+                countBadge: continueCount > 0 ? continueCount : nil,
+                isActive: activeZoneID == ZoneID.continuePlaying,
                 action: {
-                    coordinator.focusNode(firstSteamLibraryNodeID)
+                    coordinator.focusNode(firstContinuePlayingNodeID)
                 }
             )
 
@@ -493,7 +574,7 @@ public struct CompactOverlayView: View {
                         .padding(.vertical, 1)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(isActive ? GameCoverCardView.steamAccentColor.opacity(0.55) : Color.white.opacity(0.14))
+                                .fill(isActive ? CouchFocusRingModifier.defaultAccentColor.opacity(0.55) : Color.white.opacity(0.14))
                         )
                 }
             }
@@ -515,99 +596,24 @@ public struct CompactOverlayView: View {
     }
 
     private var activeSessionZone: some View {
-        HStack(spacing: 14) {
-            let isSessionFocused = isNodeFocused(NodeID.activeSession)
-            let isCloseFocused = isNodeFocused(NodeID.closeOverlay)
-            let activeStream = coordinator.activeXboxStream
+        let isCloseFocused = isNodeFocused(NodeID.closeOverlay)
 
-            Button {
-                coordinator.activateNodeFromPointer(NodeID.activeSession)
-            } label: {
-                HStack(spacing: 14) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.18))
-                            .frame(width: 42, height: 42)
-                        Image(
-                            systemName: activeStream.map {
-                                $0.mode == .cloudGaming ? "cloud.fill" : "tv.and.mediabox"
-                            } ?? "play.circle.fill"
-                        )
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
-                    }
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 8) {
-                            if let activeStream {
-                                Text(LocalizedStringKey(activeStream.mode.displayName))
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(Color.white)
-
-                                Text("Live")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 2)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.18))
-                                    )
-                            } else {
-                                Text("Active Session")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(Color.white)
-
-                                Text("Ready")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 2)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.16))
-                                    )
-                            }
-                        }
-
-                        if let activeStream {
-                            Text("\(activeStream.backendDisplayName) • Short Guide: Xbox Dashboard • Hold Guide: MacGameBar")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.78))
-                                .lineLimit(2)
-                        } else {
-                            Text("No game running. Press A to test focus-trapped confirmation or X for details.")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.76))
-                                .lineLimit(2)
-                        }
-                    }
-
-                    Spacer(minLength: 8)
-
-                    HStack(spacing: 6) {
-                        XboxGlyphBadge(button: .x, isCompact: true)
-                        Text("Details")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.86))
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.white.opacity(0.10))
-                    )
+        return HStack(spacing: 14) {
+            ActiveSessionStripView(
+                sessions: coordinator.activeSessions,
+                focusedNodeID: effectiveFocusedNodeID,
+                isCompact: true,
+                onResume: { session in
+                    coordinator.focusActiveSession(session)
+                },
+                onQuit: { session in
+                    coordinator.requestQuitActiveSession(session)
+                },
+                onSelectIdle: {
+                    coordinator.activateNodeFromPointer(NodeID.activeSession)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(isSessionFocused ? Color.white.opacity(0.14) : Color.white.opacity(0.08))
-                )
-            }
-            .buttonStyle(.plain)
-            .couchFocusRing(isFocused: isSessionFocused, cornerRadius: 16)
+            )
+            .frame(maxWidth: .infinity)
 
             Button {
                 coordinator.activateNodeFromPointer(NodeID.closeOverlay)
@@ -629,7 +635,7 @@ public struct CompactOverlayView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .frame(minWidth: 232, maxWidth: 232, minHeight: 72, alignment: .leading)
+                .frame(minWidth: 220, maxWidth: 220, minHeight: 72, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(isCloseFocused ? Color.white.opacity(0.14) : Color.white.opacity(0.08))
@@ -642,7 +648,7 @@ public struct CompactOverlayView: View {
 
     private var quickLaunchersZone: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Quick Launchers")
+            Text("Quick Shortcuts")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Color.white.opacity(0.70))
                 .textCase(.uppercase)
@@ -720,12 +726,12 @@ public struct CompactOverlayView: View {
         )
     }
 
-    private var steamLibraryZone: some View {
-        let games = visibleSteamGames
+    private var continuePlayingZone: some View {
+        let items = coordinator.continuePlayingItems
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Text("Steam Library")
+                Text("Continue Playing")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(Color.white.opacity(0.70))
                     .textCase(.uppercase)
@@ -739,19 +745,37 @@ public struct CompactOverlayView: View {
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Color.white.opacity(0.76))
                     }
-                } else if !games.isEmpty {
-                    Text(games.count == 1 ? "1 Installed" : "\(games.count) Installed")
+                } else if !items.isEmpty {
+                    Text(items.count == 1 ? "1 Ready" : "\(items.count) Ready")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(GameCoverCardView.steamAccentColor)
+                        .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(GameCoverCardView.steamAccentColor.opacity(0.16))
+                                .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.16))
                         )
                 }
 
                 Spacer(minLength: 8)
+
+                Button {
+                    coordinator.setOverlayPresentation(.fullScreenHub)
+                } label: {
+                    HStack(spacing: 6) {
+                        XboxGlyphBadge(button: .y, isCompact: true)
+                        Text("Expand Hub")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.90))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.white.opacity(0.12))
+                    )
+                }
+                .buttonStyle(.plain)
 
                 Button {
                     coordinator.refreshSteamLibrary(showStatusToast: true)
@@ -772,25 +796,24 @@ public struct CompactOverlayView: View {
                 .buttonStyle(.plain)
             }
 
-            if games.isEmpty {
+            if items.isEmpty {
                 steamEmptyStateCard
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 14) {
-                            ForEach(games) { game in
-                                if let appID = game.steamAppID, appID > 0 {
-                                    let nodeID = NodeID.steamGameNodeID(appID: appID)
-                                    GameCoverCardView(
-                                        game: game,
-                                        artworkCache: coordinator.artworkCache,
-                                        isFocused: isNodeFocused(nodeID),
-                                        onActivate: {
-                                            coordinator.activateNodeFromPointer(nodeID)
-                                        }
-                                    )
-                                    .id(nodeID)
-                                }
+                            ForEach(items) { item in
+                                let nodeID = NodeID.continuePlayingNodeID(for: item)
+                                GameCoverCardView(
+                                    game: item,
+                                    artworkCache: coordinator.artworkCache,
+                                    isFocused: isNodeFocused(nodeID),
+                                    subtitleBadge: subtitleBadge(for: item),
+                                    onActivate: {
+                                        coordinator.activateNodeFromPointer(nodeID)
+                                    }
+                                )
+                                .id(nodeID)
                             }
                         }
                         .padding(.vertical, 10)
@@ -798,7 +821,7 @@ public struct CompactOverlayView: View {
                     }
                     .onChange(of: coordinator.focusedNodeID) { _, newFocusedID in
                         guard let focusedID = newFocusedID,
-                              focusedID.rawValue.hasPrefix("steam.game.")
+                              focusedID.rawValue.hasPrefix("continue.")
                         else {
                             return
                         }
@@ -990,7 +1013,9 @@ public struct CompactOverlayView: View {
         coordinator.remotePlayDiagnosticState.isActiveBanner && !coordinator.launchProgress.isLaunching
     }
 
-    private func syncFocusGraph(steamGames: [GameCatalogItem]? = nil) {
+    private func syncFocusGraph() {
+        guard coordinator.overlayPresentation != .fullScreenHub else { return }
+
         if isShowingRemotePlayDiagnosticBanner {
             coordinator.registerFocusGraph(
                 RemotePlayDiagnosticBannerView.focusGraph(for: coordinator.remotePlayDiagnosticState),
@@ -998,9 +1023,31 @@ public struct CompactOverlayView: View {
             )
         } else {
             coordinator.registerFocusGraph(
-                Self.defaultFocusGraph(steamGames: steamGames ?? coordinator.steamGames),
+                Self.defaultFocusGraph(
+                    activeSessions: coordinator.activeSessions,
+                    continuePlayingItems: coordinator.continuePlayingItems
+                ),
                 preservingFocus: true
             )
+        }
+    }
+
+    private func subtitleBadge(for item: GameCatalogItem) -> String? {
+        switch item.ecosystem {
+        case .xboxCloud:
+            return coordinator.activeXboxStream?.mode == .cloudGaming
+                ? "Live"
+                : compactXboxBackendBadgeLabel
+        case .xboxRemotePlay:
+            return coordinator.activeXboxStream?.mode == .remotePlay
+                ? "Live"
+                : compactXboxBackendBadgeLabel
+        case .steam:
+            if let appID = item.steamAppID,
+               coordinator.activeSessions.contains(where: { $0.steamAppID == appID }) {
+                return "Live"
+            }
+            return nil
         }
     }
 
@@ -1024,27 +1071,48 @@ public struct CompactOverlayView: View {
         }
     }
 
+    private static func secondaryPromptLabel(for ecosystem: GameEcosystem) -> String {
+        switch ecosystem {
+        case .steam:
+            return "Rescan"
+        case .xboxCloud:
+            return "Runtime Info"
+        case .xboxRemotePlay:
+            return "Check Network"
+        }
+    }
+
+    private var effectiveFocusedNodeID: FocusNodeID? {
+        guard !coordinator.activeModal.isPresented && !isShowingRemotePlayDiagnosticBanner else {
+            return nil
+        }
+        return coordinator.focusedNodeID
+    }
+
     private func isNodeFocused(_ id: FocusNodeID) -> Bool {
-        !coordinator.activeModal.isPresented
-            && !isShowingRemotePlayDiagnosticBanner
-            && coordinator.focusedNodeID == id
+        effectiveFocusedNodeID == id
     }
 
     private var activeZoneID: String {
         guard let focusedNodeID = coordinator.focusedNodeID else {
             return ZoneID.session
         }
-        if focusedNodeID == NodeID.activeSession || focusedNodeID == NodeID.closeOverlay {
+        if focusedNodeID == NodeID.activeSession
+            || focusedNodeID == NodeID.closeOverlay
+            || focusedNodeID.rawValue.hasPrefix("session.active.") {
             return ZoneID.session
         }
         if focusedNodeID == NodeID.xboxCloud
             || focusedNodeID == NodeID.xboxRemote
             || focusedNodeID == NodeID.steamBigPicture
+            || focusedNodeID == NodeID.expandHub
             || focusedNodeID == NodeID.steamLibrary {
             return ZoneID.launchers
         }
-        if focusedNodeID == NodeID.steamEmptyRescan || focusedNodeID.rawValue.hasPrefix("steam.game.") {
-            return ZoneID.steamGames
+        if focusedNodeID == NodeID.steamEmptyRescan
+            || focusedNodeID.rawValue.hasPrefix("continue.")
+            || focusedNodeID.rawValue.hasPrefix("steam.game.") {
+            return ZoneID.continuePlaying
         }
         return ZoneID.session
     }

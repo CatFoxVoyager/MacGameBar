@@ -3,6 +3,28 @@ import SwiftUI
 import MacGameBarCore
 import MacGameBarMacOS
 
+public struct OverlayContainerView: View {
+    public let coordinator: AgentCoordinator
+
+    public init(coordinator: AgentCoordinator) {
+        self.coordinator = coordinator
+    }
+
+    public var body: some View {
+        ZStack {
+            if coordinator.overlayPresentation == .fullScreenHub {
+                FullScreenHubView(coordinator: coordinator)
+                    .transition(.opacity)
+            } else {
+                CompactOverlayView(coordinator: coordinator)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.20), value: coordinator.overlayPresentation)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 @MainActor
 public final class MacGameBarAppDelegate: NSObject, NSApplicationDelegate {
     public let coordinator = AgentCoordinator()
@@ -13,9 +35,15 @@ public final class MacGameBarAppDelegate: NSObject, NSApplicationDelegate {
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        coordinator.registerFocusGraph(CompactOverlayView.defaultFocusGraph(), preservingFocus: false)
+        coordinator.registerFocusGraph(
+            CompactOverlayView.defaultFocusGraph(
+                activeSessions: coordinator.activeSessions,
+                continuePlayingItems: coordinator.continuePlayingItems
+            ),
+            preservingFocus: false
+        )
         coordinator.configureOverlayContent { [coordinator] in
-            let hostingView = NSHostingView(rootView: CompactOverlayView(coordinator: coordinator))
+            let hostingView = NSHostingView(rootView: OverlayContainerView(coordinator: coordinator))
             hostingView.sizingOptions = []
             hostingView.wantsLayer = true
             return hostingView
