@@ -263,23 +263,43 @@ public struct MenuBarPopoverView: View {
     }
 
     private var footerSection: some View {
-        HStack {
-            Button("Settings…") {
-                NSApp.activate()
-                openSettings()
+        VStack(spacing: 8) {
+            Button {
+                coordinator.openOnboardingWizard()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "wand.and.stars")
+                    Text("Setup Wizard…")
+                    Spacer(minLength: 0)
+                    if needsSetupAttention {
+                        Circle()
+                            .fill(Color.orange)
+                            .frame(width: 7, height: 7)
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .keyboardShortcut(",", modifiers: .command)
 
-            Spacer()
+            HStack {
+                Button("Settings…") {
+                    NSApp.activate()
+                    openSettings()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .keyboardShortcut(",", modifiers: .command)
 
-            Button("Quit MacGameBar") {
-                NSApp.terminate(nil)
+                Spacer()
+
+                Button("Quit MacGameBar") {
+                    NSApp.terminate(nil)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .keyboardShortcut("q", modifiers: .command)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .keyboardShortcut("q", modifiers: .command)
         }
     }
 
@@ -314,6 +334,10 @@ public struct MenuBarPopoverView: View {
             return .accentColor
         }
         return coordinator.isRunning ? .green : .secondary
+    }
+
+    private var needsSetupAttention: Bool {
+        !coordinator.settings.hasCompletedOnboarding || coordinator.permissionsStatus != .granted
     }
 
     private var activeChordSummary: LocalizedStringKey {

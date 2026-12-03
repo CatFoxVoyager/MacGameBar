@@ -48,6 +48,11 @@ public final class MacGameBarAppDelegate: NSObject, NSApplicationDelegate {
             hostingView.wantsLayer = true
             return hostingView
         }
+        coordinator.configureOnboardingContent { [coordinator] in
+            let hostingView = NSHostingView(rootView: OnboardingWizardView(coordinator: coordinator))
+            hostingView.sizingOptions = []
+            return hostingView
+        }
         coordinator.start()
     }
 

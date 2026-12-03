@@ -168,6 +168,26 @@ public struct SettingsView: View {
                     .buttonStyle(.bordered)
                 }
 
+                LabeledContent("Accessibility") {
+                    Text(accessibilityStatusLabel)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(accessibilityStatusColor)
+                }
+
+                HStack(spacing: 8) {
+                    if coordinator.accessibilityStatus != .granted {
+                        Button("Request Access") {
+                            coordinator.requestAccessibilityAccess()
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    Button("Open Accessibility Settings…") {
+                        coordinator.openAccessibilitySettings()
+                    }
+                    .buttonStyle(.bordered)
+                }
+
                 VStack(alignment: .leading, spacing: 6) {
                     Button("Open Game Controller Shortcuts…") {
                         coordinator.openGameControllerSettings()
@@ -204,6 +224,30 @@ public struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+            }
+
+            Section("Setup & Updates") {
+                HStack(spacing: 8) {
+                    Button("Re-run Setup Wizard…") {
+                        coordinator.openOnboardingWizard()
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button("Check for Updates…") {
+                        coordinator.checkForUpdates()
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                LabeledContent("Update Channel") {
+                    Text(LocalizedStringKey(coordinator.updateCheckCapability.displayLabel))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+
+                Text(updateCapabilityDescription)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -340,6 +384,33 @@ public struct SettingsView: View {
             return .orange
         case .unknown:
             return .secondary
+        }
+    }
+
+    private var accessibilityStatusLabel: LocalizedStringKey {
+        switch coordinator.accessibilityStatus {
+        case .granted:
+            return "Granted"
+        case .notGranted:
+            return "Not Granted"
+        }
+    }
+
+    private var accessibilityStatusColor: Color {
+        switch coordinator.accessibilityStatus {
+        case .granted:
+            return .green
+        case .notGranted:
+            return .secondary
+        }
+    }
+
+    private var updateCapabilityDescription: LocalizedStringKey {
+        switch coordinator.updateCheckCapability {
+        case .sparkle:
+            return "Signed release build using Sparkle automatic updates with EdDSA signature verification."
+        case .gitHubReleasesFallback:
+            return "Local SwiftPM build without Sparkle linked. Checking for updates opens the GitHub Releases page."
         }
     }
 }
