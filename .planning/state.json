@@ -16,7 +16,7 @@
     {
       "number": "3",
       "name": "Steam Library Discovery, Artwork & One-Press Launching",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "4",
@@ -36,8 +36,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step (verify)",
-    "reason": "Phase 2 of 6 · 0% · ready to verify"
+    "label": "Advance to the next step",
+    "reason": "Phase 3 of 6 · 0% · executing"
   },
-  "updated_at": "2026-12-03T10:58:24.062Z"
+  "updated_at": "2026-12-03T11:12:12.618Z"
 }
