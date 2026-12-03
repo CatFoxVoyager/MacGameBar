@@ -4,12 +4,12 @@ import MacGameBarCore
 import MacGameBarMacOS
 
 public struct GameCoverCardView: View {
-    public static let cardWidth: CGFloat = 112
-    public static let cardHeight: CGFloat = 158
-    public static let cardCornerRadius: CGFloat = 14
-    public static let steamAccentColor = Color(red: 0.30, green: 0.62, blue: 0.98)
-    public static let xboxCloudAccentColor = Color(red: 0.16, green: 0.84, blue: 0.48)
-    public static let xboxRemotePlayAccentColor = Color(red: 0.22, green: 0.78, blue: 0.62)
+    public static let cardWidth: CGFloat = 132
+    public static let cardHeight: CGFloat = 184
+    public static let cardCornerRadius: CGFloat = DesignTokens.radiusM
+    public static let steamAccentColor = DesignTokens.ecosystemSteam
+    public static let xboxCloudAccentColor = DesignTokens.ecosystemXbox
+    public static let xboxRemotePlayAccentColor = DesignTokens.ecosystemRemote
 
     public let game: GameCatalogItem
     public let artworkCache: ArtworkCacheService
@@ -49,7 +49,7 @@ public struct GameCoverCardView: View {
                 if let image = displayedImage {
                     artworkLayer(image: image)
                 } else {
-                    typographicFallbackLayer
+                    architecturalFallbackLayer
                 }
 
                 VStack {
@@ -57,13 +57,13 @@ public struct GameCoverCardView: View {
                         Spacer(minLength: 0)
                         ecosystemPill
                     }
-                    .padding(.top, isLargeCard ? 10 : 8)
-                    .padding(.trailing, isLargeCard ? 10 : 8)
+                    .padding(.top, DesignTokens.spaceS)
+                    .padding(.trailing, DesignTokens.spaceS)
 
                     Spacer(minLength: 0)
                 }
 
-                VStack(alignment: .leading, spacing: isLargeCard ? 6 : 5) {
+                VStack(alignment: .leading, spacing: DesignTokens.spaceXS) {
                     if let subtitleBadge, !subtitleBadge.isEmpty {
                         customSubtitleBadge(subtitleBadge)
                     } else if game.lastPlayed != nil && isFocused {
@@ -71,24 +71,25 @@ public struct GameCoverCardView: View {
                     }
 
                     Text(game.title)
-                        .font(.system(size: titleFontSize(hasArtwork: displayedImage != nil), weight: .bold))
-                        .foregroundStyle(Color.white)
-                        .lineLimit(displayedImage == nil ? 3 : 2)
+                        .font(.system(size: titleFontSize, weight: .semibold))
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                        .shadow(color: Color.black.opacity(0.85), radius: 2, x: 0, y: 1)
+                        .shadow(color: Color.black.opacity(0.65), radius: 2, x: 0, y: 1)
                 }
-                .padding(.horizontal, isLargeCard ? 12 : 10)
-                .padding(.bottom, isLargeCard ? 12 : 10)
+                .padding(.horizontal, DesignTokens.space12)
+                .padding(.bottom, DesignTokens.space12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(width: cardWidth, height: cardHeight)
             .clipShape(cardShape)
         }
         .buttonStyle(.plain)
+        // Unified Obsidian Console focus ring across all ecosystems
         .couchFocusRing(
             isFocused: isFocused,
             cornerRadius: cornerRadius,
-            accentColor: ecosystemAccentColor
+            accentColor: DesignTokens.accent
         )
         .accessibilityLabel(Text(game.title))
         .task(id: game.artwork) {
@@ -109,25 +110,11 @@ public struct GameCoverCardView: View {
     }
 
     private var resolvedCornerRadius: CGFloat {
-        isLargeCard ? 16 : Self.cardCornerRadius
+        isLargeCard ? DesignTokens.radiusL : Self.cardCornerRadius
     }
 
-    private func titleFontSize(hasArtwork: Bool) -> CGFloat {
-        if isLargeCard {
-            return 15
-        }
-        return hasArtwork ? 12 : 13
-    }
-
-    private var ecosystemAccentColor: Color {
-        switch game.ecosystem {
-        case .steam:
-            return Self.steamAccentColor
-        case .xboxCloud:
-            return Self.xboxCloudAccentColor
-        case .xboxRemotePlay:
-            return Self.xboxRemotePlayAccentColor
-        }
+    private var titleFontSize: CGFloat {
+        isLargeCard ? 15 : 13
     }
 
     private var ecosystemBadgeLabel: LocalizedStringKey {
@@ -152,6 +139,17 @@ public struct GameCoverCardView: View {
         }
     }
 
+    private var ecosystemDotColor: Color {
+        switch game.ecosystem {
+        case .steam:
+            return DesignTokens.ecosystemSteam
+        case .xboxCloud:
+            return DesignTokens.ecosystemXbox
+        case .xboxRemotePlay:
+            return DesignTokens.ecosystemRemote
+        }
+    }
+
     private func artworkLayer(image: NSImage) -> some View {
         ZStack(alignment: .bottom) {
             Image(nsImage: image)
@@ -162,9 +160,9 @@ public struct GameCoverCardView: View {
 
             LinearGradient(
                 colors: [
-                    Color.black.opacity(0.0),
-                    Color.black.opacity(0.28),
-                    Color.black.opacity(0.88)
+                    Color.clear,
+                    DesignTokens.canvasBase.opacity(0.32),
+                    DesignTokens.canvasBase.opacity(0.92)
                 ],
                 startPoint: .center,
                 endPoint: .bottom
@@ -172,25 +170,25 @@ public struct GameCoverCardView: View {
         }
     }
 
-    private var typographicFallbackLayer: some View {
-        let palette = fallbackGradientColors
+    private var architecturalFallbackLayer: some View {
+        let palette = fallbackSurfaceColors
 
         return ZStack {
             LinearGradient(
                 colors: [palette.top, palette.bottom],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                startPoint: .top,
+                endPoint: .bottom
             )
 
             Image(systemName: ecosystemSymbolName)
-                .font(.system(size: isLargeCard ? 46 : 36, weight: .bold))
-                .foregroundStyle(Color.white.opacity(0.18))
-                .offset(y: isLargeCard ? -18 : -14)
+                .font(.system(size: isLargeCard ? 42 : 34, weight: .medium))
+                .foregroundStyle(DesignTokens.textPrimary.opacity(0.11))
+                .offset(y: isLargeCard ? -16 : -12)
 
             LinearGradient(
                 colors: [
                     Color.clear,
-                    Color.black.opacity(0.46)
+                    DesignTokens.canvasBase.opacity(0.55)
                 ],
                 startPoint: .center,
                 endPoint: .bottom
@@ -199,105 +197,79 @@ public struct GameCoverCardView: View {
     }
 
     private var ecosystemPill: some View {
-        Text(ecosystemBadgeLabel)
-            .font(.system(size: isLargeCard ? 11 : 10, weight: .bold))
-            .foregroundStyle(Color.white.opacity(0.92))
-            .padding(.horizontal, isLargeCard ? 8 : 7)
-            .padding(.vertical, 3)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(Color.black.opacity(0.52))
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(ecosystemAccentColor.opacity(0.55), lineWidth: 0.75)
-            )
+        HStack(spacing: DesignTokens.spaceXS) {
+            Circle()
+                .fill(ecosystemDotColor)
+                .frame(width: 5, height: 5)
+
+            Text(ecosystemBadgeLabel)
+                .font(DesignTokens.microFont)
+                .foregroundStyle(DesignTokens.textPrimary.opacity(0.90))
+        }
+        .padding(.horizontal, DesignTokens.spaceS)
+        .padding(.vertical, DesignTokens.spaceXS)
+        .background(
+            Capsule(style: .continuous)
+                .fill(DesignTokens.canvasBase.opacity(0.74))
+        )
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(DesignTokens.hairline, lineWidth: 0.75)
+        )
     }
 
     private func customSubtitleBadge(_ badge: String) -> some View {
         Text(LocalizedStringKey(badge))
-            .font(.system(size: isLargeCard ? 11 : 10, weight: .bold))
-            .foregroundStyle(ecosystemAccentColor)
+            .font(DesignTokens.microFont)
+            .foregroundStyle(DesignTokens.accentBright)
             .lineLimit(1)
-            .padding(.horizontal, 7)
+            .padding(.horizontal, DesignTokens.spaceS)
             .padding(.vertical, 2)
             .background(
                 Capsule(style: .continuous)
-                    .fill(Color.black.opacity(0.68))
+                    .fill(DesignTokens.canvasBase.opacity(0.78))
             )
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(ecosystemAccentColor.opacity(0.65), lineWidth: 0.75)
+                    .strokeBorder(DesignTokens.accentBorder, lineWidth: 0.75)
             )
     }
 
     private var recentBadge: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: DesignTokens.spaceXS) {
             Circle()
-                .fill(ecosystemAccentColor)
+                .fill(DesignTokens.accent)
                 .frame(width: 5, height: 5)
 
             Text("Recent")
-                .font(.system(size: isLargeCard ? 11 : 10, weight: .bold))
-                .foregroundStyle(Color.white.opacity(0.95))
+                .font(DesignTokens.microFont)
+                .foregroundStyle(DesignTokens.textPrimary)
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, DesignTokens.spaceS)
         .padding(.vertical, 2)
         .background(
             Capsule(style: .continuous)
-                .fill(Color.black.opacity(0.62))
+                .fill(DesignTokens.canvasBase.opacity(0.76))
         )
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(ecosystemAccentColor.opacity(0.65), lineWidth: 0.75)
+                .strokeBorder(DesignTokens.accentBorder, lineWidth: 0.75)
         )
     }
 
-    private var fallbackGradientColors: (top: Color, bottom: Color) {
+    private var fallbackSurfaceColors: (top: Color, bottom: Color) {
         switch game.ecosystem {
         case .xboxCloud:
-            return (
-                Color(red: 0.09, green: 0.36, blue: 0.23),
-                Color(red: 0.04, green: 0.14, blue: 0.10)
-            )
+            return DesignTokens.xboxCloudFallback
         case .xboxRemotePlay:
-            return (
-                Color(red: 0.09, green: 0.33, blue: 0.35),
-                Color(red: 0.04, green: 0.13, blue: 0.16)
-            )
+            return DesignTokens.xboxRemoteFallback
         case .steam:
-            return Self.steamFallbackGradientColors(for: game.id)
+            return Self.steamFallbackSurfaceColors(for: game.id)
         }
     }
 
-    private static func steamFallbackGradientColors(for identifier: String) -> (top: Color, bottom: Color) {
-        let palettes: [(Color, Color)] = [
-            (
-                Color(red: 0.14, green: 0.24, blue: 0.42),
-                Color(red: 0.07, green: 0.11, blue: 0.20)
-            ),
-            (
-                Color(red: 0.20, green: 0.18, blue: 0.42),
-                Color(red: 0.09, green: 0.08, blue: 0.20)
-            ),
-            (
-                Color(red: 0.10, green: 0.30, blue: 0.36),
-                Color(red: 0.05, green: 0.13, blue: 0.18)
-            ),
-            (
-                Color(red: 0.12, green: 0.31, blue: 0.25),
-                Color(red: 0.06, green: 0.14, blue: 0.12)
-            ),
-            (
-                Color(red: 0.27, green: 0.21, blue: 0.38),
-                Color(red: 0.12, green: 0.09, blue: 0.18)
-            ),
-            (
-                Color(red: 0.17, green: 0.25, blue: 0.34),
-                Color(red: 0.08, green: 0.11, blue: 0.16)
-            )
-        ]
-
+    private static func steamFallbackSurfaceColors(for identifier: String) -> (top: Color, bottom: Color) {
+        let palettes = DesignTokens.coverFallbackPalettes
         var hash: UInt64 = 14_695_981_039_346_656_037
         for byte in identifier.utf8 {
             hash ^= UInt64(byte)

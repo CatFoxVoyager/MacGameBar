@@ -44,15 +44,15 @@ public struct ActiveSessionStripView: View {
     private var compactSessionsStrip: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
+                HStack(spacing: DesignTokens.space12) {
                     ForEach(sessions) { session in
                         let nodeID = Self.sessionNodeID(for: session.id)
                         compactSessionCard(session, isFocused: focusedNodeID == nodeID)
                             .id(nodeID)
                     }
                 }
-                .padding(.vertical, 4)
-                .padding(.horizontal, 4)
+                .padding(.vertical, DesignTokens.spaceXS)
+                .padding(.horizontal, DesignTokens.spaceXS)
             }
             .onChange(of: focusedNodeID) { _, newFocusedID in
                 guard let focusedID = newFocusedID,
@@ -70,10 +70,10 @@ public struct ActiveSessionStripView: View {
     private var hubSessionsGrid: some View {
         LazyVGrid(
             columns: [
-                GridItem(.flexible(), spacing: 18),
-                GridItem(.flexible(), spacing: 18)
+                GridItem(.flexible(), spacing: DesignTokens.spaceM),
+                GridItem(.flexible(), spacing: DesignTokens.spaceM)
             ],
-            spacing: 18
+            spacing: DesignTokens.spaceM
         ) {
             ForEach(sessions) { session in
                 let nodeID = Self.sessionNodeID(for: session.id)
@@ -81,58 +81,60 @@ public struct ActiveSessionStripView: View {
                     .id(nodeID)
             }
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 6)
+        .padding(.vertical, DesignTokens.spaceS)
+        .padding(.horizontal, DesignTokens.spaceXS)
     }
 
     private func compactSessionCard(_ session: ActiveGameSession, isFocused: Bool) -> some View {
-        let accent = accentColor(for: session.ecosystem)
+        let iconTint = accentColor(for: session.ecosystem)
 
-        return HStack(spacing: 12) {
+        return HStack(spacing: DesignTokens.space12) {
             Button {
                 onResume(session)
             } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: DesignTokens.space12) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(accent.opacity(0.20))
-                            .frame(width: 42, height: 42)
+                        RoundedRectangle(cornerRadius: DesignTokens.radiusM, style: .continuous)
+                            .fill(iconTint.opacity(0.16))
+                            .frame(width: 44, height: 44)
                         Image(systemName: symbolName(for: session.ecosystem))
-                            .font(.system(size: 19, weight: .bold))
-                            .foregroundStyle(accent)
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(iconTint)
                     }
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: DesignTokens.spaceXS) {
+                        HStack(spacing: DesignTokens.spaceS) {
                             Text(session.title)
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(Color.white)
+                                .font(DesignTokens.headingFont)
+                                .foregroundStyle(DesignTokens.textPrimary)
                                 .lineLimit(1)
 
-                            liveIndicatorPill
-
-                            ecosystemPill(for: session.ecosystem)
+                            liveIndicatorBadge(for: session.ecosystem)
                         }
 
                         Text(metadataSubtitle(for: session))
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.76))
+                            .font(DesignTokens.captionFont)
+                            .foregroundStyle(DesignTokens.textSecondary)
                             .lineLimit(1)
                     }
 
-                    Spacer(minLength: 8)
+                    Spacer(minLength: DesignTokens.spaceS)
 
-                    HStack(spacing: 5) {
+                    HStack(spacing: DesignTokens.spaceS) {
                         XboxGlyphBadge(button: .a, isCompact: true)
                         Text("Switch")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .font(DesignTokens.captionFont.weight(.semibold))
+                            .foregroundStyle(DesignTokens.textPrimary)
                     }
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
+                    .padding(.horizontal, DesignTokens.space12)
+                    .padding(.vertical, DesignTokens.spaceXS + 2)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(accent.opacity(isFocused ? 0.30 : 0.16))
+                            .fill(isFocused ? DesignTokens.accent.opacity(0.28) : DesignTokens.surfaceElevated)
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(isFocused ? DesignTokens.accentBorder : DesignTokens.hairline, lineWidth: 1)
                     )
                 }
                 .contentShape(Rectangle())
@@ -142,86 +144,87 @@ public struct ActiveSessionStripView: View {
             Button {
                 onQuit(session)
             } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: DesignTokens.spaceS) {
                     XboxGlyphBadge(button: .x, isCompact: true)
                     Text("Quit")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Color.white.opacity(0.92))
+                        .font(DesignTokens.captionFont.weight(.semibold))
+                        .foregroundStyle(DesignTokens.textPrimary)
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
+                .padding(.horizontal, DesignTokens.space12)
+                .padding(.vertical, DesignTokens.spaceXS + 2)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(Color(red: 0xEF / 255.0, green: 0x44 / 255.0, blue: 0x44 / 255.0).opacity(0.22))
+                        .fill(DesignTokens.semanticDanger.opacity(0.16))
                 )
                 .overlay(
                     Capsule(style: .continuous)
-                        .strokeBorder(
-                            Color(red: 0xEF / 255.0, green: 0x44 / 255.0, blue: 0x44 / 255.0).opacity(0.42),
-                            lineWidth: 0.75
-                        )
+                        .strokeBorder(DesignTokens.semanticDanger.opacity(0.38), lineWidth: 1)
                 )
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .frame(minWidth: sessions.count == 1 ? 520 : 390, maxWidth: sessions.count == 1 ? .infinity : 540, minHeight: 72, alignment: .leading)
+        .padding(.horizontal, DesignTokens.spaceM)
+        .padding(.vertical, DesignTokens.space12)
+        .frame(
+            minWidth: sessions.count == 1 ? 620 : 420,
+            maxWidth: sessions.count == 1 ? .infinity : 560,
+            minHeight: 72,
+            alignment: .leading
+        )
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(isFocused ? Color.white.opacity(0.15) : Color.white.opacity(0.08))
+            RoundedRectangle(cornerRadius: DesignTokens.radiusL, style: .continuous)
+                .fill(isFocused ? DesignTokens.surfaceElevated : DesignTokens.surface)
         )
         .couchFocusRing(
             isFocused: isFocused,
-            cornerRadius: 16,
-            accentColor: accent
+            cornerRadius: DesignTokens.radiusL,
+            accentColor: DesignTokens.accent
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(session.title))
     }
 
     private func hubSessionCard(_ session: ActiveGameSession, isFocused: Bool) -> some View {
-        let accent = accentColor(for: session.ecosystem)
+        let iconTint = accentColor(for: session.ecosystem)
 
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: DesignTokens.spaceM) {
             Button {
                 onResume(session)
             } label: {
-                HStack(alignment: .top, spacing: 14) {
+                HStack(alignment: .top, spacing: DesignTokens.spaceM) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(accent.opacity(0.22))
-                            .frame(width: 52, height: 52)
+                        RoundedRectangle(cornerRadius: DesignTokens.radiusM, style: .continuous)
+                            .fill(iconTint.opacity(0.16))
+                            .frame(width: 48, height: 48)
                         Image(systemName: symbolName(for: session.ecosystem))
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundStyle(accent)
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(iconTint)
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) {
-                            liveIndicatorPill
-                            ecosystemPill(for: session.ecosystem)
+                    VStack(alignment: .leading, spacing: DesignTokens.spaceXS) {
+                        HStack(spacing: DesignTokens.spaceS) {
+                            liveIndicatorBadge(for: session.ecosystem)
 
-                            Spacer(minLength: 4)
+                            Spacer(minLength: DesignTokens.spaceXS)
 
-                            HStack(spacing: 4) {
+                            HStack(spacing: DesignTokens.spaceXS) {
                                 Text("Started")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(Color.white.opacity(0.64))
+                                    .font(DesignTokens.microFont)
+                                    .foregroundStyle(DesignTokens.textTertiary)
                                 Text(session.startedAt, format: .dateTime.hour().minute())
-                                    .font(.system(size: 11, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(Color.white.opacity(0.82))
+                                    .font(DesignTokens.microFont.monospacedDigit())
+                                    .foregroundStyle(DesignTokens.textSecondary)
                             }
                         }
 
                         Text(session.title)
-                            .font(.system(size: 19, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .font(DesignTokens.titleFont)
+                            .foregroundStyle(DesignTokens.textPrimary)
                             .lineLimit(1)
 
                         Text(metadataSubtitle(for: session))
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.76))
+                            .font(DesignTokens.bodyFont)
+                            .foregroundStyle(DesignTokens.textSecondary)
                             .lineLimit(1)
                     }
                 }
@@ -229,21 +232,25 @@ public struct ActiveSessionStripView: View {
             }
             .buttonStyle(.plain)
 
-            HStack(spacing: 10) {
+            HStack(spacing: DesignTokens.space12) {
                 Button {
                     onResume(session)
                 } label: {
-                    HStack(spacing: 7) {
+                    HStack(spacing: DesignTokens.spaceS) {
                         XboxGlyphBadge(button: .a, isCompact: true)
                         Text("Switch / Resume")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .font(DesignTokens.bodyFont.weight(.semibold))
+                            .foregroundStyle(DesignTokens.textPrimary)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
+                    .padding(.horizontal, DesignTokens.space12)
+                    .padding(.vertical, DesignTokens.spaceS)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(accent.opacity(isFocused ? 0.34 : 0.20))
+                            .fill(isFocused ? DesignTokens.accent.opacity(0.28) : DesignTokens.surfaceElevated)
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(isFocused ? DesignTokens.accentBorder : DesignTokens.hairline, lineWidth: 1)
                     )
                 }
                 .buttonStyle(.plain)
@@ -251,52 +258,49 @@ public struct ActiveSessionStripView: View {
                 Button {
                     onQuit(session)
                 } label: {
-                    HStack(spacing: 7) {
+                    HStack(spacing: DesignTokens.spaceS) {
                         XboxGlyphBadge(button: .x, isCompact: true)
                         Text("Quit")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .font(DesignTokens.bodyFont.weight(.semibold))
+                            .foregroundStyle(DesignTokens.textPrimary)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
+                    .padding(.horizontal, DesignTokens.space12)
+                    .padding(.vertical, DesignTokens.spaceS)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(Color(red: 0xEF / 255.0, green: 0x44 / 255.0, blue: 0x44 / 255.0).opacity(0.24))
+                            .fill(DesignTokens.semanticDanger.opacity(0.18))
                     )
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder(
-                                Color(red: 0xEF / 255.0, green: 0x44 / 255.0, blue: 0x44 / 255.0).opacity(0.45),
-                                lineWidth: 0.75
-                            )
+                            .strokeBorder(DesignTokens.semanticDanger.opacity(0.40), lineWidth: 1)
                     )
                 }
                 .buttonStyle(.plain)
 
-                Spacer(minLength: 4)
+                Spacer(minLength: DesignTokens.spaceXS)
 
                 if session.ecosystem == .steam {
-                    HStack(spacing: 5) {
+                    HStack(spacing: DesignTokens.spaceXS) {
                         Image(systemName: "checkmark.shield.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(GameCoverCardView.steamAccentColor)
+                            .font(DesignTokens.microFont)
+                            .foregroundStyle(DesignTokens.ecosystemSteam)
                         Text("Safe Quit")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.72))
+                            .font(DesignTokens.microFont)
+                            .foregroundStyle(DesignTokens.textSecondary)
                     }
                 }
             }
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, minHeight: 142, alignment: .leading)
+        .padding(DesignTokens.spaceL)
+        .frame(maxWidth: .infinity, minHeight: 144, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(isFocused ? Color.white.opacity(0.16) : Color.white.opacity(0.08))
+            RoundedRectangle(cornerRadius: DesignTokens.radiusL, style: .continuous)
+                .fill(isFocused ? DesignTokens.surfaceElevated : DesignTokens.surface)
         )
         .couchFocusRing(
             isFocused: isFocused,
-            cornerRadius: 18,
-            accentColor: accent
+            cornerRadius: DesignTokens.radiusL,
+            accentColor: DesignTokens.accent
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(session.title))
@@ -311,100 +315,97 @@ public struct ActiveSessionStripView: View {
                     emptyStateContent(isFocused: isFocused)
                 }
                 .buttonStyle(.plain)
-                .couchFocusRing(isFocused: isFocused, cornerRadius: 16)
+                .couchFocusRing(isFocused: isFocused, cornerRadius: DesignTokens.radiusL)
             } else {
                 emptyStateContent(isFocused: false)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: DesignTokens.radiusL, style: .continuous)
+                            .strokeBorder(DesignTokens.hairline, lineWidth: 1)
                     )
             }
         }
     }
 
     private func emptyStateContent(isFocused: Bool) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: DesignTokens.spaceM) {
             ZStack {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.18))
-                    .frame(width: isCompact ? 42 : 52, height: isCompact ? 42 : 52)
+                RoundedRectangle(cornerRadius: DesignTokens.radiusM, style: .continuous)
+                    .fill(DesignTokens.accentMuted)
+                    .frame(width: isCompact ? 44 : 48, height: isCompact ? 44 : 48)
                 Image(systemName: "play.circle.fill")
-                    .font(.system(size: isCompact ? 22 : 26, weight: .bold))
-                    .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
+                    .font(.system(size: isCompact ? 20 : 24, weight: .semibold))
+                    .foregroundStyle(DesignTokens.accent)
             }
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: DesignTokens.spaceXS) {
+                HStack(spacing: DesignTokens.spaceS) {
                     Text("No Active Gaming Sessions")
-                        .font(.system(size: isCompact ? 16 : 18, weight: .bold))
-                        .foregroundStyle(Color.white)
+                        .font(isCompact ? DesignTokens.headingFont : DesignTokens.titleFont)
+                        .foregroundStyle(DesignTokens.textPrimary)
 
                     Text("Ready")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
-                        .padding(.horizontal, 8)
+                        .font(DesignTokens.microFont)
+                        .foregroundStyle(DesignTokens.accentBright)
+                        .padding(.horizontal, DesignTokens.spaceS)
                         .padding(.vertical, 2)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.16))
+                                .fill(DesignTokens.accentMuted)
                         )
                 }
 
                 Text("Launch a Steam game or Xbox Play stream to switch or quit with your controller.")
-                    .font(.system(size: isCompact ? 12 : 14, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.76))
+                    .font(DesignTokens.captionFont)
+                    .foregroundStyle(DesignTokens.textSecondary)
                     .lineLimit(2)
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: DesignTokens.spaceS)
         }
-        .padding(.horizontal, isCompact ? 16 : 22)
-        .padding(.vertical, isCompact ? 10 : 18)
-        .frame(maxWidth: .infinity, minHeight: isCompact ? 72 : 108, alignment: .leading)
+        .padding(.horizontal, DesignTokens.spaceM)
+        .padding(.vertical, DesignTokens.space12)
+        .frame(maxWidth: .infinity, minHeight: isCompact ? 72 : 104, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: isCompact ? 16 : 18, style: .continuous)
-                .fill(isFocused ? Color.white.opacity(0.14) : Color.white.opacity(0.08))
+            RoundedRectangle(cornerRadius: DesignTokens.radiusL, style: .continuous)
+                .fill(isFocused ? DesignTokens.surfaceElevated : DesignTokens.surface)
         )
     }
 
-    private var liveIndicatorPill: some View {
-        HStack(spacing: 4) {
+    private func liveIndicatorBadge(for ecosystem: GameEcosystem) -> some View {
+        HStack(spacing: DesignTokens.spaceXS) {
             Circle()
-                .fill(CouchFocusRingModifier.defaultAccentColor)
+                .fill(DesignTokens.accent)
                 .frame(width: 6, height: 6)
             Text("Live")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
+                .font(DesignTokens.microFont)
+                .foregroundStyle(DesignTokens.accentBright)
+            Text("·")
+                .font(DesignTokens.microFont)
+                .foregroundStyle(DesignTokens.textTertiary)
+            Text(ecosystemBadgeLabel(for: ecosystem))
+                .font(DesignTokens.microFont)
+                .foregroundStyle(DesignTokens.textSecondary)
         }
-        .padding(.horizontal, 7)
+        .padding(.horizontal, DesignTokens.spaceS)
         .padding(.vertical, 2)
         .background(
             Capsule(style: .continuous)
-                .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.18))
+                .fill(DesignTokens.canvasBase.opacity(0.60))
         )
-    }
-
-    private func ecosystemPill(for ecosystem: GameEcosystem) -> some View {
-        let accent = accentColor(for: ecosystem)
-        return Text(ecosystemBadgeLabel(for: ecosystem))
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(accent)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(accent.opacity(0.16))
-            )
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(DesignTokens.hairline, lineWidth: 0.75)
+        )
     }
 
     private func accentColor(for ecosystem: GameEcosystem) -> Color {
         switch ecosystem {
         case .steam:
-            return GameCoverCardView.steamAccentColor
+            return DesignTokens.ecosystemSteam
         case .xboxCloud:
-            return GameCoverCardView.xboxCloudAccentColor
+            return DesignTokens.ecosystemXbox
         case .xboxRemotePlay:
-            return GameCoverCardView.xboxRemotePlayAccentColor
+            return DesignTokens.ecosystemRemote
         }
     }
 

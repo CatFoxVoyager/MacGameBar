@@ -111,28 +111,40 @@ public struct FullScreenHubView: View {
 
     public var body: some View {
         ZStack {
-            TranslucentSurfaceView(cornerRadius: 28)
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color.black.opacity(0.42))
+            TranslucentSurfaceView(cornerRadius: DesignTokens.radiusXL)
+            RoundedRectangle(cornerRadius: DesignTokens.radiusXL, style: .continuous)
+                .fill(DesignTokens.canvasBase.opacity(0.88))
+            RoundedRectangle(cornerRadius: DesignTokens.radiusXL, style: .continuous)
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            DesignTokens.accent.opacity(0.06),
+                            Color.clear
+                        ],
+                        center: .topLeading,
+                        startRadius: 30,
+                        endRadius: 680
+                    )
+                )
 
             VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: DesignTokens.spaceM) {
                     headerBar
                     categoryTabsStrip
                 }
-                .padding(.horizontal, 36)
-                .padding(.top, 26)
-                .padding(.bottom, 16)
+                .padding(.horizontal, DesignTokens.spaceXL)
+                .padding(.top, DesignTokens.spaceL)
+                .padding(.bottom, DesignTokens.spaceM)
 
                 contentArea
-                    .padding(.horizontal, 30)
+                    .padding(.horizontal, DesignTokens.spaceL)
 
                 Spacer(minLength: 0)
 
                 if let statusMessage = coordinator.overlayStatusMessage, !statusMessage.isEmpty {
                     statusToastStrip(message: statusMessage)
-                        .padding(.horizontal, 36)
-                        .padding(.bottom, 10)
+                        .padding(.horizontal, DesignTokens.spaceXL)
+                        .padding(.bottom, DesignTokens.spaceS)
                 }
 
                 XboxGlyphPromptBar(prompts: coordinator.activeGlyphPrompts)
@@ -185,10 +197,10 @@ public struct FullScreenHubView: View {
         .animation(.easeInOut(duration: 0.18), value: coordinator.launchProgress.isLaunching)
         .animation(.easeInOut(duration: 0.18), value: isShowingRemotePlayDiagnosticBanner)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusXL, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+            RoundedRectangle(cornerRadius: DesignTokens.radiusXL, style: .continuous)
+                .strokeBorder(DesignTokens.hairlineStrong, lineWidth: 1)
         }
         .preferredColorScheme(.dark)
         .onAppear {
@@ -220,102 +232,145 @@ public struct FullScreenHubView: View {
     private var headerBar: some View {
         let activeCount = coordinator.activeSessions.count
 
-        return HStack(spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: "gamecontroller.fill")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
+        return HStack(spacing: DesignTokens.spaceM) {
+            HStack(spacing: DesignTokens.space12) {
+                MacGameBarLogoView(size: 36)
 
                 Text("MacGameBar")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color.white)
-            }
+                    .font(DesignTokens.displayFont)
+                    .foregroundStyle(DesignTokens.textPrimary)
 
-            Text("Library Hub")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Color.white.opacity(0.94))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 5)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(Color.white.opacity(0.14))
-                )
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.20), lineWidth: 1)
-                )
+                Text("·")
+                    .font(DesignTokens.titleFont)
+                    .foregroundStyle(DesignTokens.textTertiary)
 
-            if activeCount > 0 {
-                Button {
-                    coordinator.selectHubTab(.activeSessions)
-                } label: {
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(CouchFocusRingModifier.defaultAccentColor)
-                            .frame(width: 7, height: 7)
-                        Text(activeCount == 1 ? "1 Active Session" : "\(activeCount) Active Sessions")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
+                Text("Library Hub")
+                    .font(DesignTokens.headingFont)
+                    .foregroundStyle(DesignTokens.textSecondary)
+
+                if activeCount > 0 {
+                    Button {
+                        coordinator.selectHubTab(.activeSessions)
+                    } label: {
+                        HStack(spacing: DesignTokens.spaceXS) {
+                            Circle()
+                                .fill(DesignTokens.accent)
+                                .frame(width: 6, height: 6)
+                            Text(activeCount == 1 ? "1 Active Session" : "\(activeCount) Active Sessions")
+                                .font(DesignTokens.microFont)
+                                .foregroundStyle(DesignTokens.accentBright)
+                        }
+                        .padding(.horizontal, DesignTokens.space12)
+                        .padding(.vertical, DesignTokens.spaceXS)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(DesignTokens.accentMuted)
+                        )
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.16))
-                    )
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(CouchFocusRingModifier.defaultAccentColor.opacity(0.45), lineWidth: 1)
-                    )
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
 
-            Spacer(minLength: 12)
+            Spacer(minLength: DesignTokens.spaceM)
 
             Button {
                 coordinator.setOverlayPresentation(.compactBar)
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: DesignTokens.spaceS) {
                     XboxGlyphBadge(button: .y, isCompact: true)
                     Text("Compact Bar")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color.white.opacity(0.90))
+                        .font(DesignTokens.captionFont.weight(.semibold))
+                        .foregroundStyle(DesignTokens.textPrimary)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, DesignTokens.space12)
+                .padding(.vertical, DesignTokens.spaceS)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(Color.white.opacity(0.10))
+                        .fill(DesignTokens.surface)
                 )
                 .overlay(
                     Capsule(style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
+                        .strokeBorder(DesignTokens.hairline, lineWidth: 1)
                 )
             }
             .buttonStyle(.plain)
 
-            controllerSummaryPill
-
-            if coordinator.isOverlayVisible {
-                TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text(context.date, format: .dateTime.hour().minute())
-                        .font(.system(size: 18, weight: .semibold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(Color.white.opacity(0.94))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(Color.white.opacity(0.10))
-                        )
-                }
-            }
+            unifiedTelemetryCapsule
         }
     }
 
+    private var unifiedTelemetryCapsule: some View {
+        HStack(spacing: DesignTokens.space12) {
+            if let controller = primaryController {
+                HStack(spacing: DesignTokens.spaceS) {
+                    Circle()
+                        .fill(DesignTokens.accent)
+                        .frame(width: 7, height: 7)
+
+                    Text(controller.name)
+                        .font(DesignTokens.bodyFont)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .lineLimit(1)
+
+                    Text(controller.transport.displayLabel)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(DesignTokens.textSecondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(DesignTokens.surfaceElevated)
+                        )
+
+                    if let percentage = controller.batteryPercentage {
+                        HStack(spacing: DesignTokens.spaceXS) {
+                            Image(systemName: batterySymbol(for: controller, percentage: percentage))
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(batteryColor(for: controller, percentage: percentage))
+                            Text("\(percentage)%")
+                                .font(DesignTokens.captionFont.monospacedDigit())
+                                .foregroundStyle(DesignTokens.textSecondary)
+                        }
+                    }
+                }
+            } else {
+                HStack(spacing: DesignTokens.spaceS) {
+                    Image(systemName: "gamecontroller")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(DesignTokens.textTertiary)
+                    Text("No Controller")
+                        .font(DesignTokens.captionFont)
+                        .foregroundStyle(DesignTokens.textSecondary)
+                }
+            }
+
+            if coordinator.isOverlayVisible {
+                Rectangle()
+                    .fill(DesignTokens.hairline)
+                    .frame(width: 1, height: 14)
+
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    Text(context.date, format: .dateTime.hour().minute())
+                        .font(DesignTokens.clockHubFont)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                }
+            }
+        }
+        .padding(.horizontal, DesignTokens.spaceM)
+        .padding(.vertical, DesignTokens.spaceS)
+        .background(
+            Capsule(style: .continuous)
+                .fill(DesignTokens.surface)
+        )
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(DesignTokens.hairline, lineWidth: 1)
+        )
+    }
+
     private var categoryTabsStrip: some View {
-        HStack(spacing: 12) {
-            XboxGlyphBadge(button: .lb, isCompact: false)
+        HStack(spacing: DesignTokens.space12) {
+            XboxGlyphBadge(button: .lb, isCompact: true)
 
             ForEach(HubFilterTab.allCases) { tab in
                 let isSelected = coordinator.selectedHubTab == tab
@@ -324,62 +379,58 @@ public struct FullScreenHubView: View {
                 Button {
                     coordinator.selectHubTab(tab)
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DesignTokens.spaceS) {
                         Image(systemName: tab.symbolName)
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(
-                                isSelected ? tabAccentColor(for: tab) : Color.white.opacity(0.68)
+                                isSelected ? DesignTokens.accentBright : DesignTokens.textTertiary
                             )
 
                         Text(LocalizedStringKey(tab.displayName))
-                            .font(.system(size: 15, weight: isSelected ? .bold : .semibold))
-                            .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.72))
+                            .font(DesignTokens.subheadingFont)
+                            .foregroundStyle(isSelected ? DesignTokens.textPrimary : DesignTokens.textSecondary)
 
                         if count > 0 {
                             Text("\(count)")
-                                .font(.system(size: 12, weight: .bold).monospacedDigit())
-                                .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.78))
+                                .font(DesignTokens.microFont.monospacedDigit())
+                                .foregroundStyle(isSelected ? DesignTokens.textPrimary : DesignTokens.textSecondary)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
                                 .background(
                                     Capsule(style: .continuous)
-                                        .fill(
-                                            isSelected
-                                                ? tabAccentColor(for: tab).opacity(0.45)
-                                                : Color.white.opacity(0.14)
-                                        )
+                                        .fill(isSelected ? DesignTokens.accent.opacity(0.32) : DesignTokens.surfaceElevated)
                                 )
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, DesignTokens.spaceM)
+                    .padding(.vertical, DesignTokens.spaceS)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(isSelected ? Color.white.opacity(0.20) : Color.white.opacity(0.07))
+                            .fill(isSelected ? DesignTokens.surfaceElevated : DesignTokens.surface.opacity(0.70))
                     )
                     .overlay(
                         Capsule(style: .continuous)
                             .strokeBorder(
-                                isSelected ? tabAccentColor(for: tab).opacity(0.80) : Color.white.opacity(0.12),
-                                lineWidth: isSelected ? 1.5 : 1
+                                isSelected ? DesignTokens.accentBorder : DesignTokens.hairline,
+                                lineWidth: 1
                             )
                     )
                 }
                 .buttonStyle(.plain)
             }
 
-            XboxGlyphBadge(button: .rb, isCompact: false)
+            XboxGlyphBadge(button: .rb, isCompact: true)
 
-            Spacer(minLength: 8)
+            Spacer(minLength: DesignTokens.spaceS)
 
             if coordinator.isScanningSteamLibrary {
-                HStack(spacing: 6) {
+                HStack(spacing: DesignTokens.spaceS) {
                     ProgressView()
                         .controlSize(.small)
                         .scaleEffect(0.8)
                     Text("Scanning Steam...")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.78))
+                        .font(DesignTokens.captionFont)
+                        .foregroundStyle(DesignTokens.textSecondary)
                 }
             }
         }
@@ -547,59 +598,6 @@ public struct FullScreenHubView: View {
         .id(Self.hubEmptyRescanNodeID)
     }
 
-    private var controllerSummaryPill: some View {
-        HStack(spacing: 8) {
-            if let controller = primaryController {
-                Circle()
-                    .fill(CouchFocusRingModifier.defaultAccentColor)
-                    .frame(width: 8, height: 8)
-
-                Text(controller.name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.white)
-                    .lineLimit(1)
-
-                Text(controller.transport.displayLabel)
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.white.opacity(0.86))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.white.opacity(0.14))
-                    )
-
-                if let percentage = controller.batteryPercentage {
-                    HStack(spacing: 4) {
-                        Image(systemName: batterySymbol(for: controller, percentage: percentage))
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(batteryColor(for: controller, percentage: percentage))
-                        Text("\(percentage)%")
-                            .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(Color.white.opacity(0.86))
-                    }
-                }
-            } else {
-                Image(systemName: "gamecontroller")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.65))
-                Text("No Controller")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.76))
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(
-            Capsule(style: .continuous)
-                .fill(Color.white.opacity(0.10))
-        )
-        .overlay(
-            Capsule(style: .continuous)
-                .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
-        )
-    }
-
     private func statusToastStrip(message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "info.circle.fill")
@@ -741,19 +739,6 @@ public struct FullScreenHubView: View {
             return coordinator.activeSessions.count
         case .continuePlaying, .steam, .xboxPlay:
             return coordinator.hubCatalogItems(for: tab).count
-        }
-    }
-
-    private func tabAccentColor(for tab: HubFilterTab) -> Color {
-        switch tab {
-        case .continuePlaying:
-            return CouchFocusRingModifier.defaultAccentColor
-        case .steam:
-            return GameCoverCardView.steamAccentColor
-        case .xboxPlay:
-            return GameCoverCardView.xboxCloudAccentColor
-        case .activeSessions:
-            return CouchFocusRingModifier.defaultAccentColor
         }
     }
 

@@ -37,8 +37,9 @@ public struct MenuBarPopoverView: View {
 
             footerSection
         }
-        .padding(14)
-        .frame(width: 340)
+        .padding(DesignTokens.spaceM)
+        .frame(width: 344)
+        .tint(DesignTokens.accent)
         .onAppear {
             coordinator.refreshSystemStatuses()
         }
@@ -46,9 +47,7 @@ public struct MenuBarPopoverView: View {
 
     private var headerSection: some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: coordinator.menuBarIconState.symbolName)
-                .font(.title3)
-                .foregroundStyle(coordinator.isPulsing ? Color.accentColor : Color.primary)
+            MacGameBarLogoView(size: 32)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -237,8 +236,8 @@ public struct MenuBarPopoverView: View {
     }
 
     private var diagnosticsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Phase 1 Diagnostics")
+        VStack(alignment: .leading, spacing: DesignTokens.spaceS) {
+            Text("Trigger Diagnostics")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
 
@@ -331,9 +330,9 @@ public struct MenuBarPopoverView: View {
 
     private var statusDotColor: Color {
         if coordinator.isPulsing {
-            return .accentColor
+            return DesignTokens.accentBright
         }
-        return coordinator.isRunning ? .green : .secondary
+        return coordinator.isRunning ? DesignTokens.accent : .secondary
     }
 
     private var needsSetupAttention: Bool {

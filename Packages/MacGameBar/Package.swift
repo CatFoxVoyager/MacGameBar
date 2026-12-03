@@ -38,6 +38,9 @@ let package = Package(
             name: "MacGameBarUI",
             dependencies: ["MacGameBarCore", "MacGameBarMacOS"],
             path: "Sources/MacGameBarUI",
+            resources: [
+                .process("Resources")
+            ],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI")

@@ -33,7 +33,8 @@ public struct OnboardingWizardView: View {
                 navigationFooter
             }
         }
-        .frame(width: 680, height: 560)
+        .frame(width: 720, height: 560)
+        .tint(DesignTokens.accent)
         .onAppear {
             coordinator.refreshSystemStatuses()
         }
@@ -41,10 +42,8 @@ public struct OnboardingWizardView: View {
 
     private func sidebarView(readiness: OnboardingReadinessSummary) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                Image(systemName: "gamecontroller.fill")
-                    .font(.title2)
-                    .foregroundStyle(Color.accentColor)
+            HStack(spacing: DesignTokens.space12) {
+                MacGameBarLogoView(size: 36)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text("MacGameBar")
@@ -68,8 +67,8 @@ public struct OnboardingWizardView: View {
 
             sidebarReadinessSummary(readiness: readiness)
         }
-        .padding(16)
-        .frame(width: 210, alignment: .leading)
+        .padding(DesignTokens.spaceM)
+        .frame(width: 244, alignment: .leading)
         .frame(maxHeight: .infinity)
         .background(Color.primary.opacity(0.03))
     }
@@ -93,7 +92,7 @@ public struct OnboardingWizardView: View {
                         .frame(width: 22, height: 22)
                         .background(
                             Circle()
-                                .fill(isSelected ? Color.accentColor : Color.secondary.opacity(0.16))
+                                .fill(isSelected ? DesignTokens.accent : Color.secondary.opacity(0.16))
                         )
                 }
 
@@ -114,8 +113,8 @@ public struct OnboardingWizardView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
+                RoundedRectangle(cornerRadius: DesignTokens.radiusS, style: .continuous)
+                    .fill(isSelected ? DesignTokens.accentMuted : Color.clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
@@ -124,8 +123,8 @@ public struct OnboardingWizardView: View {
 
     private func sidebarReadinessSummary(readiness: OnboardingReadinessSummary) -> some View {
         let tint: Color = readiness.isFullyConfigured
-            ? .green
-            : (readiness.isInputMonitoringReady ? .accentColor : .orange)
+            ? DesignTokens.semanticSuccess
+            : (readiness.isInputMonitoringReady ? DesignTokens.accent : DesignTokens.semanticWarning)
 
         let label: LocalizedStringKey = readiness.isFullyConfigured
             ? "All Steps Ready"
@@ -687,7 +686,7 @@ public struct OnboardingWizardView: View {
                 : "Move recommended"
         case .permissions:
             return coordinator.permissionsStatus == .granted
-                ? "Input Monitoring granted"
+                ? "Monitoring granted"
                 : "Action required"
         case .conflicts:
             return (coordinator.settings.macOSConflictAcknowledged && coordinator.settings.steamConflictAcknowledged)

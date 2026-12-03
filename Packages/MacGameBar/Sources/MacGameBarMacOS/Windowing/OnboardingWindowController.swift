@@ -4,7 +4,7 @@ import OSLog
 
 @MainActor
 public final class OnboardingWindowController: NSObject, NSWindowDelegate {
-    private static let targetSize = NSSize(width: 680, height: 560)
+    private static let targetSize = NSSize(width: 720, height: 560)
 
     private let logger = Logger(
         subsystem: "com.macgamebar.MacGameBar",

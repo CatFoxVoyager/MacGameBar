@@ -8,6 +8,8 @@
     <string>MacGameBar</string>
     <key>CFBundleExecutable</key>
     <string>MacGameBar</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.macgamebar.MacGameBar</string>
     <key>CFBundleInfoDictionaryVersion</key>

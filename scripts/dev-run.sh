@@ -65,10 +65,21 @@ fi
 
 echo "Assembling app bundle at '$APP_BUNDLE'..."
 rm -rf "$APP_BUNDLE"
-mkdir -p "$APP_BUNDLE/Contents/MacOS"
+mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$BINARY_PATH" "$APP_BUNDLE/Contents/MacOS/MacGameBar"
 chmod +x "$APP_BUNDLE/Contents/MacOS/MacGameBar"
 cp "$INFO_PLIST" "$APP_BUNDLE/Contents/Info.plist"
+if [[ -f "$REPO_ROOT/App/AppIcon.icns" ]]; then
+    cp "$REPO_ROOT/App/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+fi
+if [[ -f "$REPO_ROOT/Packages/MacGameBar/Sources/MacGameBarUI/Resources/MacGameBarLogo.png" ]]; then
+    cp "$REPO_ROOT/Packages/MacGameBar/Sources/MacGameBarUI/Resources/MacGameBarLogo.png" "$APP_BUNDLE/Contents/Resources/MacGameBarLogo.png"
+fi
+for resource_bundle in "$BIN_DIR"/*.bundle; do
+    if [[ -d "$resource_bundle" ]]; then
+        ditto "$resource_bundle" "$APP_BUNDLE/Contents/Resources/$(basename "$resource_bundle")"
+    fi
+done
 printf 'APPL????' > "$APP_BUNDLE/Contents/PkgInfo"
 
 if [[ "$FORCE_ADHOC" == "true" ]]; then
