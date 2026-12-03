@@ -881,17 +881,19 @@ echo "  4. Verify with: security find-identity -v -p codesigning"
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Exact USB-C Xbox Controller Guide HID Usage on macOS 27.2.1**
    - What we know: BLE 5.x Xbox controllers send Guide on `kHIDPage_Consumer` (`0x0C`) / `kHIDUsage_Csmr_ACHome` (`0x0223`), and macOS 15+ includes a native USB Xbox driver via `GCController`.
    - What's unclear: Whether Apple's native USB Xbox driver on macOS 27.2.1 forwards Guide via `GCController.buttonHome`, `0x0C`/`0x0223`, or another HID usage when backgrounded.
    - Recommendation: Include optional verbose `.debug`-level `OSLog` logging of raw button usages from Vendor `0x045E` devices in `IOHIDPassiveSource` so the first USB-C press on the Mac mini immediately confirms the exact usage in `log stream` or the diagnostic popover.
+   - **RESOLVED:** Adopted directly in Plan `01-04` (`IOHIDPassiveSource.swift` emits `.debug`-level `OSLog` telemetry of raw `usagePage`/`usage` hex for non-zero button presses exclusively on Microsoft Vendor ID `0x045E` devices, never logging non-gamepad devices) and explicitly verified on physical USB-C hardware in Plan `01-05` Task 2 (checkpoint item 2 with `log stream --level debug --predicate 'subsystem == "com.macgamebar.MacGameBar"'`).
 
 2. **macOS 27.2.1 `homeButtonLongPressAction = "com.apple.apps.launcher"` Interception Timing**
    - What we know: Live `defaults read com.apple.GameController` on `macmini` confirmed `bluetoothPrefsMenuLongPressAction = 1` and `homeButtonLongPressAction = "com.apple.apps.launcher"` are currently set.
    - What's unclear: Whether a short Guide press (<500ms) bypasses `homeButtonLongPressAction` cleanly while a >=500ms hold launches macOS's app launcher, or whether macOS intercepts both until disabled in *System Settings → Game Controllers*.
    - Recommendation: Surface a direct **"Game Controller Shortcuts…"** button in Settings/Popover opening `x-apple.systempreferences:com.apple.Game-Controller-Settings.extension` (`[CITED: macOS System Settings URL scheme]`), and verify both short and long Guide presses on the M2 Mac mini during Phase 1 verification.
+   - **RESOLVED:** Adopted across Plans `01-03`, `01-04`, and `01-05`: `TriggerEngine` guarantees the 250ms `View + Menu` fallback chord (`INPUT-02`, `D-04`, `D-05`) works even under full Guide contention; `PermissionsService.openGameControllerSettings()` deep-links to `x-apple.systempreferences:com.apple.Game-Controller-Settings.extension` from `SettingsView` (`01-05` Task 1); and Plan `01-05` Task 2 (checkpoint item 2) verifies both `<500ms` short and `>=500ms` long Guide presses over BLE 5.x on the live macOS 27.2.1 Mac mini.
 
 ---
 
