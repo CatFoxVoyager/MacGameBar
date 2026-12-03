@@ -30,7 +30,7 @@ Out of scope for Phase 1: floating Game Bar overlay (`NSPanel`) and 10-foot navi
 - **D-08:** Handle macOS sleep/wake and Bluetooth controller power-on reconnection **silently** in Phase 1 (updating the adaptive menu-bar icon and live popover status immediately without requesting `UNUserNotificationCenter` notification permissions; subtle non-intrusive HUD toasts arrive with the overlay in Phase 2).
 
 ### Local Mac Mini Dev Workflow & App Identity
-- **D-09:** Ship **both** a local Mac mini developer workflow (`./scripts/setup-dev-cert.sh` + `./scripts/dev-run.sh` generating the project via XcodeGen and signing with a persistent local Keychain identity `MacGameBarDev` so macOS TCC does not silently invalidate Input Monitoring on rebuild) **and** a GitHub Actions macOS Apple Silicon CI workflow (running `swift test` on `MacGameBarCore`, building the `.app` via XcodeGen, and uploading an unsigned/ad-hoc `.app.zip` artifact on push/PR).
+- **D-09:** Ship **both** a local Mac mini developer workflow (`./scripts/setup-dev-cert.sh` + `./scripts/dev-run.sh` — supporting **direct SwiftPM Command Line Tools build + `.app` bundle assembly** so builds work on the maintainer's Mac mini with only Swift 6.1.2 CLT installed and no 15 GB `Xcode.app`, **plus** XcodeGen `project.yml` when Xcode is present, signing with a persistent local Keychain identity `MacGameBarDev` so macOS TCC does not silently invalidate Input Monitoring on rebuild) **and** a GitHub Actions macOS Apple Silicon CI workflow (running `swift test`, building via SwiftPM/XcodeGen, and uploading an unsigned/ad-hoc `.app.zip` artifact on push/PR).
 - **D-10:** Use Bundle Identifier **`com.macgamebar.MacGameBar`** — **Reversibility:** costly — changing the bundle ID after installation resets macOS TCC Input Monitoring/Accessibility grants, `UserDefaults` preferences domain, and `SMAppService` login item registration.
 - **D-11:** License the open-source repository under the **MIT License** (include `LICENSE` at repo root in Phase 1).
 
@@ -77,7 +77,8 @@ Out of scope for Phase 1: floating Game Bar overlay (`NSPanel`) and 10-foot navi
 <specifics>
 ## Specific Ideas
 
-- Maintainer develops on Windows (`d:\code\gamebar-macosx`) and hardware-tests on a physical Apple Silicon Mac mini (M3, macOS 27), so Phase 1's live popover diagnostic log + optional sound/banner toggle is specifically intended to make verifying BLE 5.x / USB-C Guide button and `View + Menu` chord triggers effortless from the couch before Phase 2 adds the translucent Game Bar overlay.
+- Maintainer develops on Windows (`d:\code\gamebar-macosx`) and hardware-tests on a physical Apple Silicon Mac mini (verified via SSH `macmini`: **Apple M2**, `arm64`, **macOS 27.2.1** build `26B131`, **Apple Swift 6.1.2** Command Line Tools `/Library/Developer/CommandLineTools`, Homebrew `7.0.15`, **no `Xcode.app` installed**, `/Applications/Steam.app` present, no Chromium browser installed yet). Because passwordless SSH (`ssh macmini`) is configured and Swift 6.1.2 CLT is available directly on the Mac mini, Phase 1 executors can run real `swift build` and `swift test` directly on the Mac mini over SSH!
+- Phase 1's live popover diagnostic log + optional sound/banner toggle is specifically intended to make verifying BLE 5.x / USB-C Guide button and `View + Menu` chord triggers effortless from the couch before Phase 2 adds the translucent Game Bar overlay.
 - English-only UI for v1, with standard SwiftUI localizable strings so French and other translations (`POL-07`) can be added cleanly post-v1.
 
 </specifics>
