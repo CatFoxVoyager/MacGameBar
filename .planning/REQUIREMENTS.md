@@ -22,7 +22,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Overlay & Full-Screen Hub (`UI`)
 
-- [ ] **UI-01**: User can summon a floating translucent Game Bar overlay above the desktop, native macOS Full-Screen Spaces, and borderless games without triggering a macOS Space switch or degrading Metal scanout when dismissed
+- [x] **UI-01**: User can summon a floating translucent Game Bar overlay above the desktop, native macOS Full-Screen Spaces, and borderless games without triggering a macOS Space switch or degrading Metal scanout when dismissed
 - [ ] **UI-02**: User can view controller connection/battery status, current clock, active session strip, a unified "Continue Playing" row (merging recent Steam and Xbox Play sessions), and quick Xbox Play & Steam shortcuts in the compact overlay
 - [ ] **UI-03**: User can toggle (`Y`) between the compact floating Game Bar and an expandable 10-foot Full-Screen Library Hub (TV-readable cover-art grid) and collapse/dismiss cleanly with `B`
 - [x] **UI-04**: User sees persistent context-sensitive Xbox button glyph prompts (`[A] Launch`, `[B] Close`, `[X] Quit`, `[Y] Expand Hub`) and optional subtle audio/haptic focus feedback throughout the UI
@@ -98,7 +98,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INPUT-02 | Phase 1 | Complete |
 | INPUT-03 | Phase 2 | Complete |
 | INPUT-04 | Phase 2 | Complete |
-| UI-01 | Phase 2 | Pending |
+| UI-01 | Phase 2 | Complete |
 | UI-02 | Phase 5 | Pending |
 | UI-03 | Phase 5 | Pending |
 | UI-04 | Phase 2 | Complete |

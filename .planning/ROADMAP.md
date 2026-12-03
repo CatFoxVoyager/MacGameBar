@@ -59,14 +59,14 @@ Plans:
   2. User navigates every overlay screen, list, grid, and confirmation dialog exclusively with an Xbox controller (D-pad, Left Stick with radial deadzone + cardinal lock + key repeat, `A`, `B`, `LB`/`RB`, `X`/`Y`).
   3. User moves focus and presses buttons inside MacGameBar without any ghost inputs leaking to the underlying game or stream during navigation or open/close transitions (~120ms input drain guard).
   4. User sees persistent context-sensitive Xbox button glyph prompts (`[A] Launch`, `[B] Close`, `[X] Quit`, `[Y] Expand Hub`) and optional subtle audio/haptic focus feedback throughout the UI.
-**Plans:** 1/3 plans executed
+**Plans:** 2/3 plans executed
 
 Plans:
 **Wave 1**
 - [x] 02-01-PLAN.md — Pure-Swift FocusNavigationEngine, orthogonal AppStateMachine with 120ms input drain guards, XboxGlyphPrompt models, and Swift Testing suites
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-02-PLAN.md — Raycast/Spotlight auxiliary GameOverlayPanel, OverlayPanelController, active-only gamepad navigation streaming, FeedbackService, and AgentCoordinator wiring
+- [x] 02-02-PLAN.md — Raycast/Spotlight auxiliary GameOverlayPanel, OverlayPanelController, active-only gamepad navigation streaming, FeedbackService, and AgentCoordinator wiring
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-03-PLAN.md — 10-foot translucent CompactOverlayView, FocusRingModifier, modal confirmation sheet, persistent XboxGlyphPromptBar, popover/settings controls, and signed bundle verification
@@ -130,7 +130,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Native Agent Foundation & Dual-Layer Controller Engine | 5/5 | In Progress | - |
-| 2. Translucent Game Bar Overlay, Gamepad Navigation & Input Isolation | 1/3 | In Progress | - |
+| 2. Translucent Game Bar Overlay, Gamepad Navigation & Input Isolation | 2/3 | In Progress | - |
 | 3. Steam Library Discovery, Artwork & One-Press Launching | 0/TBD | Not started | - |
 | 4. Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration | 0/TBD | Not started | - |
 | 5. Unified Couch Hub & Session Lifecycle Control | 0/TBD | Not started | - |
