@@ -1,0 +1,43 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": null,
+  "phases": [
+    {
+      "number": "1",
+      "name": "Native Agent Foundation & Dual-Layer Controller Engine",
+      "status": "pending"
+    },
+    {
+      "number": "2",
+      "name": "Translucent Game Bar Overlay, Gamepad Navigation & Input Isolation",
+      "status": "pending"
+    },
+    {
+      "number": "3",
+      "name": "Steam Library Discovery, Artwork & One-Press Launching",
+      "status": "pending"
+    },
+    {
+      "number": "4",
+      "name": "Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration",
+      "status": "pending"
+    },
+    {
+      "number": "5",
+      "name": "Unified Couch Hub & Session Lifecycle Control",
+      "status": "pending"
+    },
+    {
+      "number": "6",
+      "name": "Guided Onboarding Wizard & Open-Source Release Packaging",
+      "status": "pending"
+    }
+  ],
+  "next": {
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 1 of 6 · 0% · executing"
+  },
+  "updated_at": "2026-12-03T08:25:51.135Z"
+}
