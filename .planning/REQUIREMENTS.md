@@ -11,12 +11,12 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [x] **AGENT-01**: User can run MacGameBar silently as a background menu-bar agent (`LSUIElement`, no Dock icon) with menu-bar access to settings, controller status, and quit
 - [x] **AGENT-02**: User can enable or disable automatic launch at macOS login (`SMAppService.mainApp`) so the controller works immediately after Mac mini boot/wake
-- [ ] **AGENT-03**: User can wake the Mac or power on a sleeping Bluetooth Xbox controller and have MacGameBar automatically re-attach controller input without restarting the app
+- [x] **AGENT-03**: User can wake the Mac or power on a sleeping Bluetooth Xbox controller and have MacGameBar automatically re-attach controller input without restarting the app
 
 ### Controller Input & Triggers (`INPUT`)
 
-- [ ] **INPUT-01**: User can summon and dismiss MacGameBar from any screen or game by pressing the Xbox Guide button over Bluetooth 5.x (Consumer Page `0x0C`/`0x0223`) or USB-C
-- [ ] **INPUT-02**: User can summon and dismiss MacGameBar with a configurable fallback gamepad chord (default `View + Menu`) even when macOS or Steam intercepts the Guide button
+- [x] **INPUT-01**: User can summon and dismiss MacGameBar from any screen or game by pressing the Xbox Guide button over Bluetooth 5.x (Consumer Page `0x0C`/`0x0223`) or USB-C
+- [x] **INPUT-02**: User can summon and dismiss MacGameBar with a configurable fallback gamepad chord (default `View + Menu`) even when macOS or Steam intercepts the Guide button
 - [ ] **INPUT-03**: User can navigate every MacGameBar screen, list, grid, and confirmation dialog exclusively with an Xbox controller (D-pad, Left Stick with radial deadzone + cardinal lock + key repeat, `A` confirm, `B` back/dismiss, `LB`/`RB` tabs, `X`/`Y` contextual actions)
 - [ ] **INPUT-04**: User does not send ghost inputs to an underlying game or stream while navigating MacGameBar (activating auxiliary panel isolation plus ~120ms input drain guard on open/close)
 
@@ -93,9 +93,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | AGENT-01 | Phase 1 | Complete |
 | AGENT-02 | Phase 1 | Complete |
-| AGENT-03 | Phase 1 | Pending |
-| INPUT-01 | Phase 1 | Pending |
-| INPUT-02 | Phase 1 | Pending |
+| AGENT-03 | Phase 1 | Complete |
+| INPUT-01 | Phase 1 | Complete |
+| INPUT-02 | Phase 1 | Complete |
 | INPUT-03 | Phase 2 | Pending |
 | INPUT-04 | Phase 2 | Pending |
 | UI-01 | Phase 2 | Pending |

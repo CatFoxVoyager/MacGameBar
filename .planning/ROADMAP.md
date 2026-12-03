@@ -32,7 +32,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User presses the Xbox Guide button over Bluetooth 5.x (Consumer Page `0x0C`/`0x0223`) or USB-C from any foreground app and MacGameBar reliably detects the summon/dismiss trigger.
   4. User presses the configurable fallback gamepad chord (default `View + Menu`) even when macOS or Steam intercepts Guide, and MacGameBar reliably triggers.
   5. User wakes the Mac mini from sleep or powers a sleeping Bluetooth Xbox controller back on, and MacGameBar automatically re-attaches controller input without restarting the app.
-**Plans:** 2/5 plans executed
+**Plans:** 3/5 plans executed
 
 Plans:
 **Wave 1**
@@ -40,7 +40,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 01-02-PLAN.md — App bundle metadata, non-sandboxed Hardened Runtime entitlements, XcodeGen project.yml, MIT LICENSE, persistent LibreSSL dev-signing & CLT build scripts, and Apple Silicon CI
-- [ ] 01-03-PLAN.md — Pure-Swift TriggerEngine with 50ms dual-source dedup, Guide short/long split, 250ms curated fallback chords, and multi-controller/wake resilience tests
+- [x] 01-03-PLAN.md — Pure-Swift TriggerEngine with 50ms dual-source dedup, Guide short/long split, 250ms curated fallback chords, and multi-controller/wake resilience tests
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-04-PLAN.md — Live dual-layer GCController + passive IOHIDManager adapters, SMAppService login & TCC permissions services, diagnostic feedback, and full AgentCoordinator wiring
@@ -119,7 +119,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Native Agent Foundation & Dual-Layer Controller Engine | 2/5 | In Progress | - |
+| 1. Native Agent Foundation & Dual-Layer Controller Engine | 3/5 | In Progress | - |
 | 2. Translucent Game Bar Overlay, Gamepad Navigation & Input Isolation | 0/TBD | Not started | - |
 | 3. Steam Library Discovery, Artwork & One-Press Launching | 0/TBD | Not started | - |
 | 4. Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration | 0/TBD | Not started | - |
