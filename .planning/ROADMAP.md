@@ -104,11 +104,11 @@ Plans:
   2. User launches Xbox Remote Play (`xbox.com/remoteplay`) into chromeless full-screen from a local Xbox console with controller-readable wake/connection status and actionable macOS Local Network Privacy diagnostics.
   3. Xbox streaming runs behind a pluggable `SessionRunner` interface defaulting to an isolated Chromium/Edge `--app --start-fullscreen --user-data-dir` container, with a hardened built-in `WKWebView` fallback and optional Greenlight sidecar detection.
   4. Inside an active Xbox stream, a short Xbox Guide press opens the in-stream Xbox Dashboard while a long-press Guide or `View + Menu` summons MacGameBar, accompanied by a first-launch hint badge.
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 04-01-PLAN.md — Pure-Swift XboxPlayModels, XboxBackendSelectionPolicy, GuideArbitrationPolicy, extended AgentSettings, AppStateMachine arbitration, and 3 Swift Testing suites in MacGameBarCore
+- [x] 04-01-PLAN.md — Pure-Swift XboxPlayModels, XboxBackendSelectionPolicy, GuideArbitrationPolicy, extended AgentSettings, AppStateMachine arbitration, and 3 Swift Testing suites in MacGameBarCore
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 04-02-PLAN.md — NSLocalNetworkUsageDescription plist, WebKit/Network links, Chromium/WKWebView/Greenlight session runners, TN3179 RemotePlayDiagnosticsService, 4.5s Guide Hint Badge, and AgentCoordinator wiring
@@ -152,6 +152,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Native Agent Foundation & Dual-Layer Controller Engine | 5/5 | In Progress | - |
 | 2. Translucent Game Bar Overlay, Gamepad Navigation & Input Isolation | 3/3 | In Progress | - |
 | 3. Steam Library Discovery, Artwork & One-Press Launching | 3/3 | In Progress | - |
-| 4. Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration | 0/3 | Not started | - |
+| 4. Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration | 1/3 | In Progress | - |
 | 5. Unified Couch Hub & Session Lifecycle Control | 0/TBD | Not started | - |
 | 6. Guided Onboarding Wizard & Open-Source Release Packaging | 0/TBD | Not started | - |

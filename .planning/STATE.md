@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 4
 current_phase_name: Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration
 status: executing
-stopped_at: Completed 03-03-PLAN.md
-last_updated: "2026-12-03T11:45:59.213Z"
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-12-03T11:51:29.765Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 1 execution started
-state_head: d41e0cfc07d2f52c236946bf2d6c621b078cb08f
+state_head: 5e7d083479814f0d07b6d9c9a9b82acffdd8681e
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 14
-  completed_plans: 11
+  completed_plans: 12
   percent: 0
 ---
 
@@ -66,6 +66,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03-steam-library-discovery-artwork-one-press-launching P01 | 5min | 2 tasks | 7 files |
 | Phase 03-steam-library-discovery-artwork-one-press-launching P02 | 5min | 2 tasks | 6 files |
 | Phase 03-steam-library-discovery-artwork-one-press-launching P03 | 4min | 2 tasks | 2 files |
+| Phase 04-xbox-play-cloud-gaming-remote-play-guide-arbitration P01 | 4min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -95,6 +96,7 @@ Recent architectural decisions from research guiding v1 implementation:
 - [Phase 03]: Returned Sendable CGImage from ArtworkCacheService detached utility worker to @MainActor loadImage(for:) for Swift 6 safety while keeping ImageIO decoding and HTTPS CDN fetches off-main-actor
 - [Phase 03]: Protected SteamGameProvider DispatchSource watchers and multi-consumer continuations with NSLock and gated AgentCoordinator launch progress updates with a monotonic launchGeneration counter
 - [Phase 03]: Used deterministic UTF-8 FNV-1a palette hashing in GameCoverCardView and dynamic 3-zone FocusGraph synchronization (.onChange of steamGames preserving focus) with explicit targetTitle cold-start launch progress banner in CompactOverlayView
+- [Phase 04]: Locked pure-Swift XboxPlayModels, strict HTTPS XboxAllowedDomainPolicy (URL + URLComponents userinfo rejection, single trailing-dot normalization), Edge->Chrome->Brave->Chromium->WebKit XboxBackendSelectionPolicy, and GuideArbitrationPolicy integrated into AppStateMachine with backward-compatible defaults
 
 ### Pending Todos
 
@@ -117,6 +119,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T11:32:07.709Z
-Stopped at: Completed 03-03-PLAN.md
+Last session: 2026-12-03T11:51:29.274Z
+Stopped at: Completed 04-01-PLAN.md
 Resume file: None
