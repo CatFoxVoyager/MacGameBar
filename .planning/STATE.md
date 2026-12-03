@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 5
 current_phase_name: Unified Couch Hub & Session Lifecycle Control
 status: executing
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-12-03T12:28:56.903Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-12-03T12:37:00.000Z"
 last_activity: 2026-12-03
-last_activity_desc: Phase 1 execution started
-state_head: 100df1504176c4d2cefd5901c6d6a7503a2e2adc
+last_activity_desc: Completed 05-02-PLAN.md
+state_head: 4e191a5eeb07cab78da3c7d2eee3b77d7157df7f
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 17
-  completed_plans: 15
-  percent: 0
+  completed_plans: 16
+  percent: 94
 ---
 
 # Project State
@@ -70,6 +70,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04-xbox-play-cloud-gaming-remote-play-guide-arbitration P02 | 5 min | 2 tasks | 8 files |
 | Phase 04-xbox-play-cloud-gaming-remote-play-guide-arbitration P03 | 4 min | 2 tasks | 3 files |
 | Phase 05-unified-couch-hub-session-lifecycle-control P01 | 6min | 2 tasks | 6 files |
+| Phase 05-unified-couch-hub-session-lifecycle-control P02 | 7min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -106,6 +107,7 @@ Recent architectural decisions from research guiding v1 implementation:
 - [Phase 04]: Synchronized CompactOverlayView FocusGraph across .onAppear, steamGames, remotePlayDiagnosticState, and launchProgress.isLaunching for atomic RemotePlayDiagnosticBannerView focus trapping without @FocusState
 - [Phase 04]: Surfaced concise runtime badges (Edge/Chrome/Brave/Chromium/WebKit/Greenlight) on CompactOverlayView Xbox cards and full runtime/browser diagnostics with scrollable grouped Form bounds in SettingsView
 - [Phase 05]: Locked Foundation-only SessionLifecycleModels, UnifiedLibraryService (Continue Playing recency + HubFilterTab), ProtectedProcessPolicy (blocking steam_osx/steamwebhelper/MacGameBar while allowing Valve games), 3-tier SteamProcessAttributionPolicy, and 5s graceful-to-Force-Quit + auto-return SessionLifecycleEngine (97/97 tests across 20 suites)
+- [Phase 05]: Implemented live NSWorkspace/libproc/CGWindowList SessionManagerService (using 4 * Int(MAXPATHLEN) for Swift 6.1.2 SDK compatibility and TOCTOU live PID protection including system daemons), smooth single-panel OverlayPanelController.setPresentation(_:animated:) expansion with wake re-clamping, and AgentCoordinator unified hub/LB-RB tab/Quit escalation/auto-return wiring
 
 ### Pending Todos
 
@@ -128,6 +130,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T12:28:56.179Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-12-03T12:37:00.000Z
+Stopped at: Completed 05-02-PLAN.md
 Resume file: None
