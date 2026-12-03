@@ -33,6 +33,7 @@ Pick up an Xbox controller on macOS, press the Guide button, and seamlessly laun
 - Xbox Live social features (party chat, friends list, messaging, achievements overlay) — high complexity, not core to v1 launch workflow
 - Advanced per-app audio mixer widgets — nice-to-have for later, not required to ship core couch-gaming loop
 - Windows / Linux support — macOS-first project specifically solving the macOS Xbox controller & launcher friction
+- Multilingual UI / translations in v1 (e.g., French) — v1 ships in English only; localization will be added post-v1 once UI copy stabilizes
 
 ## Context
 
@@ -48,6 +49,7 @@ Pick up an Xbox controller on macOS, press the Guide button, and seamlessly laun
 - **Input**: 100% controller-navigable core loop (no keyboard or mouse required after initial one-time setup/permissions) — core value of the project.
 - **License / Ecosystem**: Open-source friendly dependencies only (no proprietary closed-source SDKs that block community builds) — project is open source.
 - **Development environment**: Repository is currently being scaffolded from a Windows host (`d:\code\gamebar-macosx`), with testing on a physical Apple Silicon Mac mini — keep build/test structure clean, reproducible, and CI-friendly (e.g., GitHub Actions macOS runners).
+- **Language / Localization**: English-only UI in v1 (use standard SwiftUI localizable strings so translations such as French can be added cleanly post-v1 without refactoring) — maintainer preference to ship English first and translate later.
 
 ## Key Decisions
 
@@ -58,6 +60,7 @@ Pick up an Xbox controller on macOS, press the Guide button, and seamlessly laun
 | Support both Steam Big Picture shortcut and installed/recent Steam game grid in v1 | Direct launch for favorite games plus fallback to full Steam Big Picture UX | — Pending |
 | Defer FPS/capture/social widgets out of v1 | Keeps v1 tightly focused on solving the macOS controller launch & session-switching problem first | — Pending |
 | Project name: MacGameBar (open source) | Clear, descriptive default name accepted by maintainer | — Pending |
+| English-only UI for v1 (translations post-v1) | Standard open-source default and faster v1 iteration; defer French/other translations until UI stabilizes | — Pending |
 
 ## Evolution
 
@@ -77,4 +80,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-02 after initialization*
+*Last updated: 2026-12-03 after adding v1 English-only language constraint*

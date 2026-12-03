@@ -57,6 +57,7 @@ Recent architectural decisions from research guiding v1 implementation:
 - [Overlay Isolation]: Activating auxiliary `NSPanel` (`LSUIElement = true`, zero open desktop windows, `.canJoinAllSpaces` + `.fullScreenAuxiliary`, `orderOut(nil)` when hidden) to prevent both Space-yanking and ghost inputs; reserve `.nonactivatingPanel` for passive HUD toasts.
 - [Xbox Runtime]: Pluggable `SessionRunner` defaulting to isolated Chromium/Edge `--app --start-fullscreen --user-data-dir` container, with hardened `WKWebView` fallback and optional Greenlight sidecar detection.
 - [Signing]: Unsigned/ad-hoc PR CI, persistent local Keychain dev certificate (`MacGameBarDev`) to prevent TCC CDHash resets during Mac mini dev, Developer ID + `notarytool` + Sparkle EdDSA for public releases.
+- [Language]: App UI ships in English only for v1; translations (e.g., French) deferred to v1.x/post-v1 (author UI copy with standard SwiftUI localizable string keys for easy String Catalog localization later).
 
 ### Pending Todos
 

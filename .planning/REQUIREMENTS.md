@@ -64,6 +64,7 @@ Deferred to v1.x / v2+ releases. Tracked but not in current roadmap.
 - **POL-04**: User can put the Mac to sleep from a controller-confirmed Power action in MacGameBar
 - **POL-05**: User can toggle Xbox stream quality/resolution/bitrate quick presets from MacGameBar
 - **POL-06**: User can hold an optional emergency pointer chord to click through stubborn third-party game launcher dialogs
+- **POL-07**: User can use MacGameBar in additional languages (starting with French) via macOS String Catalog (`Localizable.xcstrings`) localization — v1 ships in English only
 
 ### Future Expansion (v2+)
 
@@ -82,6 +83,7 @@ Explicitly excluded. Documented to prevent scope creep.
 | Virtual mouse cursor as primary navigation | Degrades 10-foot TV ergonomics and masks poor spatial focus design |
 | Custom theme engine / skin marketplace | High UI maintenance cost before core couch workflow is validated |
 | Windows / Linux support | macOS-first project specifically targeting Apple Silicon macOS Xbox controller & launcher friction |
+| Multilingual UI / translations in v1 | v1 ships in English only; translations (French, etc.) deferred until UI copy stabilizes |
 
 ## Traceability
 
@@ -121,4 +123,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-12-03*
-*Last updated: 2026-12-03 after roadmap creation*
+*Last updated: 2026-12-03 after adding v1 English-only language constraint (POL-07 deferred)*

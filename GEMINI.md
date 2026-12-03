@@ -14,7 +14,7 @@ MacGameBar is an open-source macOS clone of the Windows Game Bar designed for a 
 - **Input**: 100% controller-navigable core loop (no keyboard or mouse required after initial one-time setup/permissions) — core value of the project.
 - **License / Ecosystem**: Open-source friendly dependencies only (no proprietary closed-source SDKs that block community builds) — project is open source.
 - **Development environment**: Repository is currently being scaffolded from a Windows host (`d:\code\gamebar-macosx`), with testing on a physical Apple Silicon Mac mini — keep build/test structure clean, reproducible, and CI-friendly (e.g., GitHub Actions macOS runners).
-
+- **Language / Localization**: English-only UI in v1 (use standard SwiftUI localizable strings so translations such as French can be added cleanly post-v1 without refactoring) — maintainer preference to ship English first and translate later.
 <!-- GSD:project-end -->
 
 <!-- GSD:stack-start source:research/STACK.md -->
