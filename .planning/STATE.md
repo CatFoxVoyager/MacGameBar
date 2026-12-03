@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Guided Onboarding Wizard & Open-Source Release Packaging
-status: complete
-stopped_at: Completed 05-03-PLAN.md
-last_updated: "2026-12-03T13:04:54.836Z"
+status: executing
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-12-03T13:11:08.336Z"
 last_activity: 2026-12-03
-last_activity_desc: Completed 05-03-PLAN.md
-state_head: 77e4a8cf29e226d15cf2c7dd279e19404cb6eeb2
+last_activity_desc: Completed 06-01-PLAN.md
+state_head: d3b6cea4587a4f07b9d136e4742351076d68144f
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 20
-  completed_plans: 17
+  completed_plans: 18
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Pick up an Xbox controller on macOS, press the Guide button, and seamlessly launch, switch, and exit Xbox Play (Cloud & Remote Play) or Steam games without ever touching a keyboard or mouse.
-**Current focus:** Phase 5 — Unified Couch Hub & Session Lifecycle Control (3/3 plans complete)
+**Current focus:** Phase 6 — Guided Onboarding Wizard & Open-Source Release Packaging (1/3 plans complete)
 
 ## Current Position
 
-Phase: 6 (Guided Onboarding Wizard & Open-Source Release Packaging) — READY TO EXECUTE
-Plan: 3 of 3 complete (Completed 05-03-PLAN.md)
-Status: Ready for verification
-Last activity: 2026-12-03 — Completed 05-03-PLAN.md
+Phase: 6 (Guided Onboarding Wizard & Open-Source Release Packaging) — EXECUTING
+Plan: 1 of 3 complete (Completed 06-01-PLAN.md)
+Status: Executing Phase 6 (Wave 1 complete; Wave 2 ready)
+Last activity: 2026-12-03 — Completed 06-01-PLAN.md
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -72,6 +72,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05-unified-couch-hub-session-lifecycle-control P01 | 6min | 2 tasks | 6 files |
 | Phase 05-unified-couch-hub-session-lifecycle-control P02 | 7min | 2 tasks | 3 files |
 | Phase 05-unified-couch-hub-session-lifecycle-control P03 | 9min | 2 tasks | 5 files |
+| Phase 06-guided-onboarding-wizard-open-source-release-packaging P01 | 5min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -110,6 +111,7 @@ Recent architectural decisions from research guiding v1 implementation:
 - [Phase 05]: Locked Foundation-only SessionLifecycleModels, UnifiedLibraryService (Continue Playing recency + HubFilterTab), ProtectedProcessPolicy (blocking steam_osx/steamwebhelper/MacGameBar while allowing Valve games), 3-tier SteamProcessAttributionPolicy, and 5s graceful-to-Force-Quit + auto-return SessionLifecycleEngine (97/97 tests across 20 suites)
 - [Phase 05]: Implemented live NSWorkspace/libproc/CGWindowList SessionManagerService (using 4 * Int(MAXPATHLEN) for Swift 6.1.2 SDK compatibility and TOCTOU live PID protection including system daemons), smooth single-panel OverlayPanelController.setPresentation(_:animated:) expansion with wake re-clamping, and AgentCoordinator unified hub/LB-RB tab/Quit escalation/auto-return wiring
 - [Phase 05]: Built ecosystem-aware GameCoverCardView, reusable ActiveSessionStripView, 10-foot FullScreenHubView (5-col/2-col LazyVGrid + ScrollViewReader), upgraded CompactOverlayView unified dashboard, and single-NSHostingView OverlayContainerView in MacGameBarAppShell, verified live on Apple Silicon Mac mini (97/97 tests across 20 suites, 0 warnings, signed dist/MacGameBar.app)
+- [Phase 06]: Implemented Foundation-only OnboardingModels, InstallLocationPolicy (strict prefix/traversal enforcement backing ApplicationInstallLocation), OnboardingReadinessPolicy, OnboardingStateMachine, backward-compatible AgentSettings onboarding fields, and default-implemented PermissionsChecking + UpdateChecking protocols (103/103 tests across 21 suites on Apple Silicon)
 
 ### Pending Todos
 
@@ -132,6 +134,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T12:48:00.000Z
-Stopped at: Completed 05-03-PLAN.md
+Last session: 2026-12-03T13:11:07.114Z
+Stopped at: Completed 06-01-PLAN.md
 Resume file: None

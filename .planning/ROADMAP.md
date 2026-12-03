@@ -149,11 +149,11 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. On first run, an Onboarding Wizard checks `/Applications` installation, provides live-polled System Settings deep-links for Input Monitoring and Accessibility permissions, and walks the user through disabling macOS Game Controllers and Steam Guide-button conflicts.
   2. Maintainers and contributors cleanly generate the project via XcodeGen, run `MacGameBarCore` unit tests in GitHub Actions macOS Apple Silicon CI, sign local builds with a persistent dev certificate preventing TCC CDHash resets, and package releases with Sparkle auto-updates, notarized DMG, and a Homebrew Cask.
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 06-01-PLAN.md — Pure-Swift OnboardingModels, OnboardingStateMachine (InstallLocationPolicy, OnboardingReadinessPolicy), extended AgentSettings, extended PermissionsChecking & UpdateChecking protocols, and OnboardingStateMachineTests in MacGameBarCore
+- [x] 06-01-PLAN.md — Pure-Swift OnboardingModels, OnboardingStateMachine (InstallLocationPolicy, OnboardingReadinessPolicy), extended AgentSettings, extended PermissionsChecking & UpdateChecking protocols, and OnboardingStateMachineTests in MacGameBarCore
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 06-02-PLAN.md — PermissionsService Accessibility & /Applications support, conditional Sparkle UpdateService, OnboardingWindowController, AgentCoordinator visible-only 1.5s polling & first-run auto-launch, 4-step OnboardingWizardView, and AppShell/Popover/Settings wiring
@@ -174,4 +174,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Steam Library Discovery, Artwork & One-Press Launching | 3/3 | In Progress | - |
 | 4. Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration | 3/3 | In Progress | - |
 | 5. Unified Couch Hub & Session Lifecycle Control | 3/3 | In Progress | - |
-| 6. Guided Onboarding Wizard & Open-Source Release Packaging | 0/3 | Planned | - |
+| 6. Guided Onboarding Wizard & Open-Source Release Packaging | 1/3 | In Progress | - |
