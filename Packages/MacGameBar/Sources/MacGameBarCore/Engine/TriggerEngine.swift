@@ -142,17 +142,58 @@ public struct TriggerEngine: Sendable {
 
             outputs.append(contentsOf: timerTransitionOutputs(from: previousDeadline, to: nextDeadline))
 
-        case .chordButtonChanged:
-            // Completed in Task 2
-            break
+        case .chordButtonChanged(let controllerID, let button, let isPressed):
+            var pressedSet = pressedButtonsByController[controllerID] ?? []
+            if isPressed {
+                pressedSet.insert(button)
+                pressedButtonsByController[controllerID] = pressedSet
+            } else {
+                pressedSet.remove(button)
+                if pressedSet.isEmpty {
+                    pressedButtonsByController.removeValue(forKey: controllerID)
+                } else {
+                    pressedButtonsByController[controllerID] = pressedSet
+                }
+            }
 
-        case .controllerDisconnected:
-            // Completed in Task 2
-            break
+            let requiredButtons = fallbackChordPreset.requiredButtons
+            if fallbackChordPreset == .disabled || requiredButtons.isEmpty {
+                chordStateByController.removeValue(forKey: controllerID)
+            } else if requiredButtons.isSubset(of: pressedSet) {
+                if chordStateByController[controllerID] == nil {
+                    chordStateByController[controllerID] = ChordHoldState(
+                        holdStart: now,
+                        firedForCurrentHold: false
+                    )
+                }
+            } else {
+                chordStateByController.removeValue(forKey: controllerID)
+            }
+
+            outputs.append(contentsOf: timerTransitionOutputs(from: previousDeadline, to: nextDeadline))
+
+        case .controllerDisconnected(let controllerID):
+            pressedButtonsByController.removeValue(forKey: controllerID)
+            chordStateByController.removeValue(forKey: controllerID)
+
+            if let hold = guideHold,
+               hold.controllerID == controllerID || hold.sourceControllerIDs.contains(controllerID) {
+                guideHold = nil
+                deduplicator.reset()
+            }
+
+            if activeControllerID == controllerID {
+                activeControllerID = nil
+            }
+
+            outputs.append(contentsOf: timerTransitionOutputs(from: previousDeadline, to: nextDeadline))
 
         case .systemDidWake:
-            // Completed in Task 2
-            break
+            pressedButtonsByController.removeAll()
+            chordStateByController.removeAll()
+            guideHold = nil
+            deduplicator.reset()
+            outputs.append(.cancelTimers)
         }
 
         return outputs
@@ -182,6 +223,35 @@ public struct TriggerEngine: Sendable {
                 )
                 outputs.append(.trigger(event))
             }
+        }
+
+        let readyChordControllers = chordStateByController
+            .filter { _, state in
+                !state.firedForCurrentHold && (now - state.holdStart >= fallbackChordHoldThreshold - Self.timingEpsilon)
+            }
+            .sorted { lhs, rhs in
+                if lhs.value.holdStart != rhs.value.holdStart {
+                    return lhs.value.holdStart < rhs.value.holdStart
+                }
+                return lhs.key.rawValue < rhs.key.rawValue
+            }
+
+        for (controllerID, var state) in readyChordControllers {
+            let elapsed = max(0.0, now - state.holdStart)
+            state.firedForCurrentHold = true
+            chordStateByController[controllerID] = state
+            activeControllerID = controllerID
+
+            let holdDurationMs = Int((elapsed * 1000.0).rounded())
+            let event = TriggerEvent(
+                kind: .fallbackChord(fallbackChordPreset),
+                source: .gcController,
+                controllerID: controllerID,
+                controllerName: controllerNameResolver(controllerID),
+                timestamp: wallDate,
+                holdDurationMs: holdDurationMs
+            )
+            outputs.append(.trigger(event))
         }
 
         if let updatedDeadline = nextDeadline {
