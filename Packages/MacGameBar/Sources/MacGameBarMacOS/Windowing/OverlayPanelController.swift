@@ -1,13 +1,15 @@
 import AppKit
 import Foundation
 import OSLog
+import QuartzCore
 import MacGameBarCore
 
 @MainActor
 public final class OverlayPanelController {
     private static let compactTargetSize = NSSize(width: 1020, height: 660)
     private static let compactOverscanMargin: CGFloat = 48
-    private static let fullScreenOverscanMargin: CGFloat = 32
+    private static let fullScreenOverscanMargin: CGFloat = 24
+    private static let presentationAnimationDuration: TimeInterval = 0.22
 
     private let logger = Logger(
         subsystem: "com.macgamebar.MacGameBar",
@@ -23,6 +25,7 @@ public final class OverlayPanelController {
     private var elevatedLevel: Bool = false
     private var hasAttachedContentView: Bool = false
     private nonisolated(unsafe) var screenObserverToken: NSObjectProtocol?
+    private nonisolated(unsafe) var wakeObserverToken: NSObjectProtocol?
 
     public init() {
         screenObserverToken = NotificationCenter.default.addObserver(
@@ -31,7 +34,17 @@ public final class OverlayPanelController {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.handleScreenParametersChanged()
+                self?.handleScreenParametersChanged(reason: "screen parameters changed")
+            }
+        }
+
+        wakeObserverToken = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleScreenParametersChanged(reason: "system wake")
             }
         }
     }
@@ -40,6 +53,9 @@ public final class OverlayPanelController {
         if let token = screenObserverToken {
             NotificationCenter.default.removeObserver(token)
         }
+        if let token = wakeObserverToken {
+            NSWorkspace.shared.notificationCenter.removeObserver(token)
+        }
     }
 
     public func show(presentation: OverlayPresentation) {
@@ -47,9 +63,12 @@ public final class OverlayPanelController {
             return
         }
 
-        if currentPresentation == .hidden {
-            capturePreviousFrontmostApp()
+        if currentPresentation.isVisible {
+            setPresentation(presentation, animated: true)
+            return
         }
+
+        capturePreviousFrontmostApp()
 
         let overlayPanel = ensurePanel()
         hideRegularApplicationWindows(excluding: overlayPanel)
@@ -66,6 +85,43 @@ public final class OverlayPanelController {
 
         logger.info(
             "Overlay presented (mode=\(presentation.rawValue, privacy: .public), elevated=\(self.elevatedLevel, privacy: .public))"
+        )
+    }
+
+    public func setPresentation(_ presentation: OverlayPresentation, animated: Bool = true) {
+        guard presentation.isVisible else {
+            hide(restorePreviousApp: true)
+            return
+        }
+
+        if currentPresentation == .hidden {
+            show(presentation: presentation)
+            return
+        }
+
+        let overlayPanel = ensurePanel()
+        hideRegularApplicationWindows(excluding: overlayPanel)
+        attachContentViewIfNeeded(to: overlayPanel)
+        overlayPanel.setElevatedLevel(elevatedLevel)
+
+        let target = targetFrame(for: presentation, on: resolveActiveScreen())
+        currentPresentation = presentation
+
+        if animated {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Self.presentationAnimationDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                overlayPanel.animator().setFrame(target, display: true)
+            }
+        } else {
+            overlayPanel.setFrame(target, display: true)
+        }
+
+        NSApp.activate()
+        overlayPanel.makeKeyAndOrderFront(nil)
+
+        logger.info(
+            "Overlay presentation transitioned (mode=\(presentation.rawValue, privacy: .public), animated=\(animated, privacy: .public))"
         )
     }
 
@@ -108,6 +164,10 @@ public final class OverlayPanelController {
         if let token = screenObserverToken {
             NotificationCenter.default.removeObserver(token)
             screenObserverToken = nil
+        }
+        if let token = wakeObserverToken {
+            NSWorkspace.shared.notificationCenter.removeObserver(token)
+            wakeObserverToken = nil
         }
 
         hide()
@@ -187,14 +247,14 @@ public final class OverlayPanelController {
         }
     }
 
-    private func handleScreenParametersChanged() {
+    private func handleScreenParametersChanged(reason: String) {
         guard currentPresentation.isVisible, let overlayPanel = panel else {
             return
         }
 
         let updatedFrame = targetFrame(for: currentPresentation, on: resolveActiveScreen())
         overlayPanel.setFrame(updatedFrame, display: true)
-        logger.debug("Re-clamped overlay frame after screen parameter change")
+        logger.debug("Re-clamped overlay frame after \(reason, privacy: .public)")
     }
 
     private func resolveActiveScreen() -> NSScreen? {
