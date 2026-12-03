@@ -16,6 +16,7 @@ private enum DefaultsKey {
     static let showXboxGuideHint = "com.macgamebar.settings.showXboxGuideHint"
     static let xboxGuideHintShownOnce = "com.macgamebar.settings.xboxGuideHintShownOnce"
     static let xboxLastLaunchTimestamps = "com.macgamebar.history.xboxLastLaunchTimestamps"
+    static let steamBigPictureLastPlayed = "com.macgamebar.history.steamBigPictureLastPlayed"
 }
 
 @MainActor
@@ -40,11 +41,13 @@ public final class AgentCoordinator {
     private let greenlightRunner: any XboxSessionRunning
     private let remotePlayDiagnostics: any RemotePlayDiagnosing
     private let xboxEnvironmentProvider: @Sendable () -> XboxRuntimeEnvironment
+    private let sessionManager: any SessionManaging
     private let clock: any MonotonicClock
     private let userDefaults: UserDefaults
 
     private var triggerEngine: TriggerEngine
     private var appStateMachine: AppStateMachine
+    private var quitLifecycleEngine: SessionLifecycleEngine = SessionLifecycleEngine()
     private var signalTask: Task<Void, Never>?
     private var controllersTask: Task<Void, Never>?
     private var navigationTask: Task<Void, Never>?
@@ -55,6 +58,10 @@ public final class AgentCoordinator {
     private var steamScanTask: Task<Void, Never>?
     private var xboxDiagnosticsTask: Task<Void, Never>?
     private var launchTask: Task<Void, Never>?
+    private var sessionsTask: Task<Void, Never>?
+    private var autoReturnTask: Task<Void, Never>?
+    private var quitPollTask: Task<Void, Never>?
+    private var pressedHubShoulderButtons: [ControllerID: Set<NavigationButton>] = [:]
     private var launchGeneration: UInt64 = 0
     private var suppressPreviousAppRestoreOnNextDismiss: Bool = false
     private var hasShownXboxGuideHintOnce: Bool = false
@@ -86,6 +93,28 @@ public final class AgentCoordinator {
     public private(set) var resolvedXboxBackend: XboxBackendSelectionResult
     public private(set) var remotePlayDiagnosticState: RemotePlayDiagnosticState = .idle
     public private(set) var lastXboxLaunchTimestamps: [XboxStreamMode: Date] = [:]
+    public private(set) var steamBigPictureLastPlayed: Date?
+    public private(set) var activeSessions: [ActiveGameSession] = []
+    public private(set) var selectedHubTab: HubFilterTab = .continuePlaying
+    public private(set) var sessionQuitPhase: SessionQuitPhase = .idle
+
+    public var continuePlayingItems: [GameCatalogItem] {
+        UnifiedLibraryService.continuePlayingItems(
+            steamGames: steamGames,
+            lastXboxLaunchTimestamps: lastXboxLaunchTimestamps,
+            steamBigPictureLastPlayed: steamBigPictureLastPlayed
+        )
+    }
+
+    public func hubCatalogItems(for tab: HubFilterTab) -> [GameCatalogItem] {
+        UnifiedLibraryService.hubCatalogItems(
+            for: tab,
+            steamGames: steamGames,
+            lastXboxLaunchTimestamps: lastXboxLaunchTimestamps,
+            steamBigPictureLastPlayed: steamBigPictureLastPlayed,
+            activeSessions: activeSessions
+        )
+    }
 
     public var isOverlayVisible: Bool {
         overlayPresentation.isVisible
@@ -113,6 +142,7 @@ public final class AgentCoordinator {
         greenlightRunner: (any XboxSessionRunning)? = nil,
         remotePlayDiagnostics: (any RemotePlayDiagnosing)? = nil,
         xboxEnvironmentProvider: (@Sendable () -> XboxRuntimeEnvironment)? = nil,
+        sessionManager: (any SessionManaging)? = nil,
         clock: (any MonotonicClock)? = nil,
         userDefaults: UserDefaults = .standard,
         bundlePath: String = Bundle.main.bundlePath,
@@ -135,6 +165,29 @@ public final class AgentCoordinator {
             ChromiumBrowserDetector.detectRuntimeEnvironment(homeDirectory: homeDirectory)
         }
         let resolvedClock = clock ?? SystemMonotonicClock()
+        let resolvedSessionManager: any SessionManaging = sessionManager ?? SessionManagerService(
+            xboxFocusHandler: { session in
+                switch session.backendKind {
+                case .chromiumAppMode:
+                    return await resolvedChromiumRunner.focusSession(session)
+                case .wkWebView, .auto:
+                    return await resolvedWKWebViewRunner.focusSession(session)
+                case .greenlightSidecar:
+                    return await resolvedGreenlightRunner.focusSession(session)
+                }
+            },
+            xboxTerminateHandler: { session in
+                switch session.backendKind {
+                case .chromiumAppMode:
+                    await resolvedChromiumRunner.terminateSession(session)
+                case .wkWebView, .auto:
+                    await resolvedWKWebViewRunner.terminateSession(session)
+                case .greenlightSidecar:
+                    await resolvedGreenlightRunner.terminateSession(session)
+                }
+            },
+            clock: resolvedClock
+        )
 
         self.inputService = resolvedInputService
         self.permissionsChecker = resolvedPermissionsChecker
@@ -150,6 +203,7 @@ public final class AgentCoordinator {
         self.greenlightRunner = resolvedGreenlightRunner
         self.remotePlayDiagnostics = resolvedRemotePlayDiagnostics
         self.xboxEnvironmentProvider = resolvedXboxEnvironmentProvider
+        self.sessionManager = resolvedSessionManager
         self.clock = resolvedClock
         self.userDefaults = userDefaults
         self.isInstalledInApplications = ApplicationInstallLocation.isInstalledInApplications(
@@ -173,6 +227,8 @@ public final class AgentCoordinator {
 
         self.hasShownXboxGuideHintOnce = userDefaults.bool(forKey: DefaultsKey.xboxGuideHintShownOnce)
         self.lastXboxLaunchTimestamps = Self.loadXboxLaunchTimestamps(from: userDefaults)
+        self.steamBigPictureLastPlayed = Self.loadSteamBigPictureLastPlayed(from: userDefaults)
+        self.activeSessions = resolvedSessionManager.currentSessions()
 
         let initialXboxEnvironment = resolvedXboxEnvironmentProvider()
         self.xboxRuntimeEnvironment = initialXboxEnvironment
@@ -242,6 +298,24 @@ public final class AgentCoordinator {
             }
         }
 
+        let sessionsStream = sessionManager.sessionsStream
+        sessionsTask = Task { [weak self] in
+            for await sessions in sessionsStream {
+                guard let self, !Task.isCancelled else { break }
+                self.applyActiveSessionsUpdate(sessions)
+            }
+        }
+
+        let autoReturnStream = sessionManager.autoReturnStream
+        autoReturnTask = Task { [weak self] in
+            for await exitedSession in autoReturnStream {
+                guard let self, !Task.isCancelled else { break }
+                self.handleAutoReturnForExitedSession(exitedSession)
+            }
+        }
+
+        sessionManager.setOverlayVisibility(overlayPresentation.isVisible)
+        sessionManager.start()
         steamProvider.startWatching()
         refreshSteamLibrary(showStatusToast: false)
 
@@ -272,8 +346,19 @@ public final class AgentCoordinator {
         xboxDiagnosticsTask = nil
         launchTask?.cancel()
         launchTask = nil
+        sessionsTask?.cancel()
+        sessionsTask = nil
+        autoReturnTask?.cancel()
+        autoReturnTask = nil
+        quitPollTask?.cancel()
+        quitPollTask = nil
         launchGeneration &+= 1
 
+        quitLifecycleEngine.cancelQuitFlow()
+        sessionQuitPhase = .idle
+        pressedHubShoulderButtons.removeAll()
+
+        sessionManager.stop()
         steamProvider.stopWatching()
         launchProgress = .idle
         remotePlayDiagnosticState = .idle
@@ -308,6 +393,30 @@ public final class AgentCoordinator {
     public func showOverlay(_ presentation: OverlayPresentation = .compactBar) {
         let effects = appStateMachine.showOverlay(presentation, at: clock.now)
         processAppEffects(effects)
+    }
+
+    public func setOverlayPresentation(_ presentation: OverlayPresentation) {
+        if presentation.isVisible {
+            let effects = appStateMachine.showOverlay(presentation, at: clock.now)
+            processAppEffects(effects)
+        } else {
+            dismissOverlay()
+        }
+    }
+
+    public func selectHubTab(_ tab: HubFilterTab) {
+        guard selectedHubTab != tab else { return }
+        selectedHubTab = tab
+        uiFeedbackService.play(
+            .focusMove,
+            audioEnabled: settings.uiAudioFeedbackEnabled,
+            hapticsEnabled: settings.hapticFeedbackEnabled,
+            controller: resolvedActiveGCController()
+        )
+    }
+
+    public func cycleHubTab(delta: Int) {
+        selectHubTab(selectedHubTab.stepped(by: delta))
     }
 
     public func dismissOverlay(restorePreviousApp: Bool = true) {
@@ -364,6 +473,10 @@ public final class AgentCoordinator {
         launchGeneration &+= 1
         let generation = launchGeneration
 
+        let launchDate = clock.wallDate
+        steamBigPictureLastPlayed = launchDate
+        userDefaults.set(launchDate.timeIntervalSince1970, forKey: DefaultsKey.steamBigPictureLastPlayed)
+
         let isColdStart = !steamLauncher.isSteamRunning()
         launchProgress = .launching(
             targetTitle: "Steam Big Picture",
@@ -418,6 +531,12 @@ public final class AgentCoordinator {
         let launchDate = clock.wallDate
         steamProvider.recordLocalLaunch(appID: appID, at: launchDate)
         applyLocalLaunchTimestamp(appID: appID, at: launchDate)
+        sessionManager.registerPendingSteamLaunch(
+            appID: appID,
+            title: game.title,
+            installDirectoryName: game.installDirectoryName,
+            libraryRootPath: game.libraryRootPath
+        )
 
         let isColdStart = !steamLauncher.isSteamRunning()
         launchProgress = .launching(
@@ -591,6 +710,7 @@ public final class AgentCoordinator {
                             self.activeXboxStream = nil
                             self.logger.info("Active Xbox stream session cleared on exit (session=\(exitedID.uuidString, privacy: .public))")
                         }
+                        self.sessionManager.unregisterXboxSession(id: exitedID)
                     }
                 }
 
@@ -598,6 +718,7 @@ public final class AgentCoordinator {
                 self.launchGeneration &+= 1
                 self.launchTask = nil
                 self.activeXboxStream = session
+                self.sessionManager.registerActiveXboxSession(session)
                 self.recordXboxLaunchTimestamp(mode: mode, at: self.clock.wallDate)
                 self.launchProgress = .idle
                 self.remotePlayDiagnosticState = .idle
@@ -625,6 +746,63 @@ public final class AgentCoordinator {
             dismissOverlay()
         } else {
             showOverlay(.compactBar)
+        }
+    }
+
+    public func launchCatalogItem(_ item: GameCatalogItem) {
+        switch item.launchTarget {
+        case .steamBigPicture:
+            launchSteamBigPicture()
+
+        case .steamApp(let appID):
+            if let matched = steamGames.first(where: { $0.steamAppID == appID }) {
+                launchSteamGame(matched)
+            } else {
+                launchSteamGame(item)
+            }
+
+        case .url(let url):
+            if item.ecosystem == .xboxCloud || url == XboxStreamMode.cloudGamingURL {
+                launchXboxStream(.cloudGaming)
+            } else if item.ecosystem == .xboxRemotePlay || url == XboxStreamMode.remotePlayURL {
+                launchXboxStream(.remotePlay)
+            } else {
+                overlayStatusMessage = "Unsupported catalog target for \(item.title)"
+                logger.warning("Ignored unsupported catalog URL target for '\(item.title, privacy: .public)'")
+            }
+        }
+    }
+
+    public func focusActiveSession(_ session: ActiveGameSession) {
+        dismissOverlay(restorePreviousApp: false)
+        let manager = sessionManager
+        Task { @MainActor [weak self] in
+            let focused = await manager.focusSession(session)
+            guard let self else { return }
+            if !focused {
+                self.showOverlay(.compactBar)
+                self.overlayStatusMessage = "Could not focus \(session.title)"
+                self.logger.warning("Failed to focus active session '\(session.title, privacy: .public)'")
+            }
+        }
+    }
+
+    public func requestQuitActiveSession(_ session: ActiveGameSession) {
+        quitLifecycleEngine.upsertSession(session)
+        let effect = quitLifecycleEngine.beginQuitFlow(forSessionID: session.id)
+        sessionQuitPhase = quitLifecycleEngine.quitPhase
+
+        switch effect {
+        case .presentModal(let modal):
+            presentConfirmationModal(modal)
+
+        case .blockedProtectedProcess(let reason):
+            sessionQuitPhase = .idle
+            overlayStatusMessage = reason
+            logger.warning("Quit blocked for protected process '\(session.title, privacy: .public)': \(reason, privacy: .public)")
+
+        case .none, .executeGracefulTerminate, .executeForceTerminate, .completed:
+            break
         }
     }
 
@@ -847,6 +1025,7 @@ public final class AgentCoordinator {
     private func handleRawSignal(_ signal: RawInputSignal) {
         switch signal {
         case .systemDidWake, .controllerDisconnected:
+            pressedHubShoulderButtons.removeAll()
             let stateEffects = appStateMachine.handleSystemWakeOrDisconnect(at: clock.now)
             processAppEffects(stateEffects)
         case .guideButtonChanged, .chordButtonChanged:
@@ -874,7 +1053,29 @@ public final class AgentCoordinator {
                 applyActiveMarkerToConnectedControllers()
             }
         case .resetAllInputs:
-            break
+            pressedHubShoulderButtons.removeAll()
+        }
+
+        if case .buttonChanged(let controllerID, let button, let isPressed) = signal,
+           button == .lb || button == .rb {
+            if !isPressed {
+                pressedHubShoulderButtons[controllerID]?.remove(button)
+                if pressedHubShoulderButtons[controllerID]?.isEmpty == true {
+                    pressedHubShoulderButtons.removeValue(forKey: controllerID)
+                }
+                if appStateMachine.presentation == .fullScreenHub && appStateMachine.modal == .none {
+                    return
+                }
+            } else if appStateMachine.presentation == .fullScreenHub,
+                      appStateMachine.modal == .none,
+                      !appStateMachine.isInputDraining(at: clock.now) {
+                var held = pressedHubShoulderButtons[controllerID] ?? []
+                if held.insert(button).inserted {
+                    pressedHubShoulderButtons[controllerID] = held
+                    cycleHubTab(delta: button == .lb ? -1 : 1)
+                }
+                return
+            }
         }
 
         let effects = appStateMachine.handleNavigation(signal, at: clock.now)
@@ -915,16 +1116,22 @@ public final class AgentCoordinator {
     }
 
     private func processAppEffects(_ effects: [AppEffect]) {
+        let wasOverlayVisible = overlayPresentation.isVisible
         syncOverlayState()
 
         for effect in effects {
             switch effect {
             case .presentOverlay(let presentation):
-                overlayController.show(presentation: presentation)
-                refreshSteamLibrary(showStatusToast: false)
-                refreshXboxRuntimeEnvironment()
+                if wasOverlayVisible {
+                    overlayController.setPresentation(presentation, animated: true)
+                } else {
+                    overlayController.show(presentation: presentation)
+                    refreshSteamLibrary(showStatusToast: false)
+                    refreshXboxRuntimeEnvironment()
+                }
 
             case .dismissOverlay:
+                pressedHubShoulderButtons.removeAll()
                 let shouldRestore = !suppressPreviousAppRestoreOnNextDismiss
                 suppressPreviousAppRestoreOnNextDismiss = false
                 overlayController.hide(restorePreviousApp: shouldRestore)
@@ -954,6 +1161,13 @@ public final class AgentCoordinator {
                 handleConfirmedModal(modalID: modalID, sourceNodeID: sourceNodeID)
 
             case .cancelModal(let modalID):
+                if modalID.hasPrefix(SessionLifecycleEngine.gracefulQuitModalPrefix)
+                    || modalID.hasPrefix(SessionLifecycleEngine.forceQuitModalPrefix) {
+                    quitLifecycleEngine.cancelQuitFlow()
+                    quitPollTask?.cancel()
+                    quitPollTask = nil
+                    sessionQuitPhase = .idle
+                }
                 overlayStatusMessage = "Cancelled"
                 logger.debug("Confirmation modal '\(modalID, privacy: .public)' cancelled")
             }
@@ -965,6 +1179,61 @@ public final class AgentCoordinator {
     private func handleActivatedNode(_ nodeID: FocusNodeID, button: NavigationButton) {
         if nodeID.rawValue == "action.close" {
             dismissOverlay()
+            return
+        }
+
+        if nodeID.rawValue == "action.expand-hub" {
+            setOverlayPresentation(.fullScreenHub)
+            return
+        }
+
+        if nodeID.rawValue == "action.collapse-hub" {
+            setOverlayPresentation(.compactBar)
+            return
+        }
+
+        let activeSessionPrefix = "session.active."
+        if nodeID.rawValue.hasPrefix(activeSessionPrefix) {
+            let sessionID = String(nodeID.rawValue.dropFirst(activeSessionPrefix.count))
+            guard let session = activeSessions.first(where: { $0.id == sessionID }) else {
+                overlayStatusMessage = "Session is no longer active"
+                return
+            }
+
+            if button == .x {
+                requestQuitActiveSession(session)
+            } else {
+                focusActiveSession(session)
+            }
+            return
+        }
+
+        let continuePrefix = "continue."
+        let hubPrefix = "hub."
+        if nodeID.rawValue.hasPrefix(continuePrefix) || nodeID.rawValue.hasPrefix(hubPrefix) {
+            let itemID = nodeID.rawValue.hasPrefix(continuePrefix)
+                ? String(nodeID.rawValue.dropFirst(continuePrefix.count))
+                : String(nodeID.rawValue.dropFirst(hubPrefix.count))
+
+            guard let item = resolveCatalogItem(forItemID: itemID) else {
+                overlayStatusMessage = "Library item unavailable — rescanning library"
+                refreshSteamLibrary(showStatusToast: false)
+                return
+            }
+
+            if button == .x {
+                switch item.ecosystem {
+                case .steam:
+                    refreshSteamLibrary(showStatusToast: true)
+                case .xboxCloud:
+                    refreshXboxRuntimeEnvironment()
+                    overlayStatusMessage = "Xbox Cloud Gaming backend: \(resolvedXboxBackend.resolved.displayName)"
+                case .xboxRemotePlay:
+                    runRemotePlayDiagnostics()
+                }
+            } else {
+                launchCatalogItem(item)
+            }
             return
         }
 
@@ -1072,6 +1341,53 @@ public final class AgentCoordinator {
     }
 
     private func handleConfirmedModal(modalID: String, sourceNodeID: FocusNodeID?) {
+        if modalID.hasPrefix(SessionLifecycleEngine.gracefulQuitModalPrefix) {
+            let effect = quitLifecycleEngine.confirmGracefulQuit(at: clock.now)
+            sessionQuitPhase = quitLifecycleEngine.quitPhase
+
+            switch effect {
+            case .executeGracefulTerminate(let session, _):
+                overlayStatusMessage = "Closing \(session.title)..."
+                startQuitEscalationPolling(for: session)
+
+            case .blockedProtectedProcess(let reason):
+                sessionQuitPhase = .idle
+                overlayStatusMessage = reason
+
+            case .none, .presentModal, .executeForceTerminate, .completed:
+                break
+            }
+            logger.info("Confirmed graceful quit modal '\(modalID, privacy: .public)'")
+            return
+        }
+
+        if modalID.hasPrefix(SessionLifecycleEngine.forceQuitModalPrefix) {
+            let effect = quitLifecycleEngine.confirmForceQuit()
+            sessionQuitPhase = quitLifecycleEngine.quitPhase
+
+            switch effect {
+            case .executeForceTerminate(let session):
+                overlayStatusMessage = "Force quitting \(session.title)..."
+                let manager = sessionManager
+                Task { @MainActor [weak self] in
+                    let terminated = await manager.requestForceTerminate(session)
+                    guard let self else { return }
+                    self.overlayStatusMessage = terminated
+                        ? "Force quit \(session.title)"
+                        : "Could not force quit \(session.title)"
+                }
+
+            case .blockedProtectedProcess(let reason):
+                sessionQuitPhase = .idle
+                overlayStatusMessage = reason
+
+            case .none, .presentModal, .executeGracefulTerminate, .completed:
+                break
+            }
+            logger.notice("Confirmed force quit modal '\(modalID, privacy: .public)'")
+            return
+        }
+
         if let sourceNodeID,
            let nodeTitle = appStateMachine.navigationEngine.activeGraph.node(for: sourceNodeID)?.title {
             overlayStatusMessage = "Confirmed: \(nodeTitle)"
@@ -1079,6 +1395,93 @@ public final class AgentCoordinator {
             overlayStatusMessage = "Confirmed action"
         }
         logger.info("Confirmed modal '\(modalID, privacy: .public)'")
+    }
+
+    private func startQuitEscalationPolling(for session: ActiveGameSession) {
+        quitPollTask?.cancel()
+        let manager = sessionManager
+        quitPollTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+
+            let accepted = await manager.requestGracefulTerminate(session)
+            guard !Task.isCancelled else { return }
+            if !accepted {
+                self.logger.warning(
+                    "Graceful terminate request was not accepted for '\(session.title, privacy: .public)'"
+                )
+            }
+
+            while !Task.isCancelled {
+                let isAlive = manager.isSessionAlive(session)
+                let tickEffect = self.quitLifecycleEngine.tickQuitTimeout(
+                    at: self.clock.now,
+                    isSessionStillAlive: isAlive
+                )
+                self.sessionQuitPhase = self.quitLifecycleEngine.quitPhase
+
+                switch tickEffect {
+                case .none:
+                    try? await Task.sleep(for: .milliseconds(250))
+
+                case .completed:
+                    self.quitPollTask = nil
+                    self.sessionQuitPhase = .idle
+                    self.overlayStatusMessage = "\(session.title) closed"
+                    return
+
+                case .presentModal(let forceModal):
+                    self.quitPollTask = nil
+                    self.presentConfirmationModal(forceModal)
+                    return
+
+                case .blockedProtectedProcess(let reason):
+                    self.quitPollTask = nil
+                    self.sessionQuitPhase = .idle
+                    self.overlayStatusMessage = reason
+                    return
+
+                case .executeGracefulTerminate, .executeForceTerminate:
+                    self.quitPollTask = nil
+                    return
+                }
+            }
+        }
+    }
+
+    private func applyActiveSessionsUpdate(_ sessions: [ActiveGameSession]) {
+        activeSessions = sessions
+        for session in sessions {
+            quitLifecycleEngine.upsertSession(session)
+        }
+
+        if let trackedQuitSession = quitLifecycleEngine.quitPhase.activeSession,
+           !sessions.contains(where: { $0.id == trackedQuitSession.id }) {
+            quitPollTask?.cancel()
+            quitPollTask = nil
+            quitLifecycleEngine.cancelQuitFlow()
+            sessionQuitPhase = .idle
+            overlayStatusMessage = "\(trackedQuitSession.title) closed"
+        }
+    }
+
+    private func handleAutoReturnForExitedSession(_ exitedSession: ActiveGameSession) {
+        guard !isOverlayVisible else { return }
+        showOverlay(.compactBar)
+        overlayStatusMessage = "Returned to MacGameBar — \(exitedSession.title) closed"
+        logger.info("Auto-returned to MacGameBar after tracked session '\(exitedSession.title, privacy: .public)' closed")
+    }
+
+    private func resolveCatalogItem(forItemID itemID: String) -> GameCatalogItem? {
+        if let match = continuePlayingItems.first(where: { $0.id == itemID }) {
+            return match
+        }
+        if let match = hubCatalogItems(for: selectedHubTab).first(where: { $0.id == itemID }) {
+            return match
+        }
+        if let match = hubCatalogItems(for: .continuePlaying).first(where: { $0.id == itemID }) {
+            return match
+        }
+        return steamGames.first(where: { $0.id == itemID })
     }
 
     private func sessionRunner(for backendKind: XboxStreamingBackendKind) -> any XboxSessionRunning {
@@ -1115,6 +1518,19 @@ public final class AgentCoordinator {
             }
         }
         return result
+    }
+
+    private static func loadSteamBigPictureLastPlayed(from userDefaults: UserDefaults) -> Date? {
+        guard let stored = userDefaults.object(forKey: DefaultsKey.steamBigPictureLastPlayed) else {
+            return nil
+        }
+        if let seconds = stored as? Double, seconds > 0 {
+            return Date(timeIntervalSince1970: seconds)
+        }
+        if let number = stored as? NSNumber, number.doubleValue > 0 {
+            return Date(timeIntervalSince1970: number.doubleValue)
+        }
+        return nil
     }
 
     private func applyLocalLaunchTimestamp(appID: Int, at date: Date) {
@@ -1162,6 +1578,10 @@ public final class AgentCoordinator {
         activeModal = appStateMachine.modal
         focusedNodeID = appStateMachine.focusedNodeID
         activeGlyphPrompts = appStateMachine.activeGlyphPrompts
+        sessionManager.setOverlayVisibility(overlayPresentation.isVisible)
+        if activeModal != .none {
+            pressedHubShoulderButtons.removeAll()
+        }
     }
 
     private func pointerInteractionTimestamp() -> TimeInterval {
