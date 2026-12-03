@@ -1,0 +1,53 @@
+name: CI (macOS Apple Silicon)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Swift Test & App Bundle (arm64)
+    runs-on: macos-26
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Plists & Entitlements
+        run: plutil -lint App/Info.plist App/MacGameBar.entitlements
+
+      - name: Run Pure-Swift Core Unit Tests (Swift Testing)
+        run: swift test --package-path Packages/MacGameBar
+
+      - name: Verify SwiftPM CLT App Build & Assembly
+        run: |
+          chmod +x scripts/*.sh
+          bash -n scripts/setup-dev-cert.sh scripts/dev-run.sh scripts/tcc-reset.sh
+          ./scripts/dev-run.sh --build-only --adhoc
+          codesign --verify --verbose=2 dist/MacGameBar.app
+
+      - name: Install XcodeGen & Build Xcode App Target (arm64)
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild \
+            -project MacGameBar.xcodeproj \
+            -scheme MacGameBar \
+            -configuration Debug \
+            -arch arm64 \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package Unsigned App Artifact
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/DerivedData/Build/Products/Debug/MacGameBar.app \
+            build/MacGameBar-arm64.app.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MacGameBar-arm64-app
+          path: build/MacGameBar-arm64.app.zip
+          retention-days: 14
