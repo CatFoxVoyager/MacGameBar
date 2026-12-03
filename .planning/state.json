@@ -21,7 +21,7 @@
     {
       "number": "4",
       "name": "Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "5",
@@ -36,8 +36,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 4 of 6 · 0% · executing"
+    "label": "Advance to the next step (verify)",
+    "reason": "Phase 4 of 6 · 0% · ready to verify"
   },
-  "updated_at": "2026-12-03T11:45:59.286Z"
+  "updated_at": "2026-12-03T12:04:47.313Z"
 }
