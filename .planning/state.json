@@ -35,9 +35,9 @@
     }
   ],
   "next": {
-    "command": "/gsd-execute-phase 6",
-    "label": "Continue Phase 6 (Wave 3: 06-03-PLAN.md)",
-    "reason": "Completed 06-02-PLAN.md (2/3 plans complete)"
+    "command": "/gsd-verify-work 6",
+    "label": "Verify Phase 6 (Guided Onboarding Wizard & Open-Source Release Packaging)",
+    "reason": "Completed 06-03-PLAN.md (3/3 plans complete; all 20/20 v1 plans executed)"
   },
-  "updated_at": "2026-12-03T13:17:08.000Z"
+  "updated_at": "2026-12-03T13:27:08.000Z"
 }

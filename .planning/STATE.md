@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Guided Onboarding Wizard & Open-Source Release Packaging
 status: executing
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-12-03T13:17:08.000Z"
+stopped_at: Completed 06-03-PLAN.md
+last_updated: "2026-12-03T13:27:08.000Z"
 last_activity: 2026-12-03
-last_activity_desc: Completed 06-02-PLAN.md
-state_head: ba1c17bba7f56da31acb46fbaee2375dc568bf40
+last_activity_desc: Completed 06-03-PLAN.md
+state_head: 6baa71f6a430d59042184fef0856fc8688cd7879
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 20
-  completed_plans: 19
+  completed_plans: 20
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Pick up an Xbox controller on macOS, press the Guide button, and seamlessly launch, switch, and exit Xbox Play (Cloud & Remote Play) or Steam games without ever touching a keyboard or mouse.
-**Current focus:** Phase 6 — Guided Onboarding Wizard & Open-Source Release Packaging (2/3 plans complete)
+**Current focus:** Phase 6 — Guided Onboarding Wizard & Open-Source Release Packaging (3/3 plans complete; ready for verification)
 
 ## Current Position
 
-Phase: 6 (Guided Onboarding Wizard & Open-Source Release Packaging) — EXECUTING
-Plan: 2 of 3 complete (Completed 06-02-PLAN.md)
-Status: Executing Phase 6 (Wave 2 complete; Wave 3 ready)
-Last activity: 2026-12-03 — Completed 06-02-PLAN.md
+Phase: 6 (Guided Onboarding Wizard & Open-Source Release Packaging) — EXECUTED
+Plan: 3 of 3 complete (Completed 06-03-PLAN.md)
+Status: Phase 6 executed (3/3 plans complete; all 20/20 v1 plans executed, ready for verification)
+Last activity: 2026-12-03 — Completed 06-03-PLAN.md
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -74,6 +74,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05-unified-couch-hub-session-lifecycle-control P03 | 9min | 2 tasks | 5 files |
 | Phase 06-guided-onboarding-wizard-open-source-release-packaging P01 | 5min | 2 tasks | 5 files |
 | Phase 06-guided-onboarding-wizard-open-source-release-packaging P02 | 5min | 2 tasks | 8 files |
+| Phase 06-guided-onboarding-wizard-open-source-release-packaging P03 | 8min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -114,6 +115,7 @@ Recent architectural decisions from research guiding v1 implementation:
 - [Phase 05]: Built ecosystem-aware GameCoverCardView, reusable ActiveSessionStripView, 10-foot FullScreenHubView (5-col/2-col LazyVGrid + ScrollViewReader), upgraded CompactOverlayView unified dashboard, and single-NSHostingView OverlayContainerView in MacGameBarAppShell, verified live on Apple Silicon Mac mini (97/97 tests across 20 suites, 0 warnings, signed dist/MacGameBar.app)
 - [Phase 06]: Implemented Foundation-only OnboardingModels, InstallLocationPolicy (strict prefix/traversal enforcement backing ApplicationInstallLocation), OnboardingReadinessPolicy, OnboardingStateMachine, backward-compatible AgentSettings onboarding fields, and default-implemented PermissionsChecking + UpdateChecking protocols (103/103 tests across 21 suites on Apple Silicon)
 - [Phase 06]: Wired Swift 6 concurrency-safe Accessibility prompts ("AXTrustedCheckOptionPrompt" as CFString), conditional #if canImport(Sparkle) UpdateService with GitHub Releases fallback, reusable 680x560 OnboardingWindowController (modern NSApp.activate(), silent .accessory return), visible-only 1.5s polling Task + MACGAMEBAR_SKIP_ONBOARDING guard in AgentCoordinator, and 4-step OnboardingWizardView across AppShell, MenuBarPopoverView, and SettingsView (103/103 tests, 0 warnings on Apple Silicon)
+- [Phase 06]: Configured Sparkle 2.10.1 (embed: true) strictly in project.yml + App/Info.plist (keeping Packages/MacGameBar/Package.swift zero-dependency), built dual-mode scripts/release-dmg.sh (ad-hoc/Developer ID/notarytool/create-dmg+hdiutil/SHA256SUMS/appcast.xml), Apple Silicon Homebrew Cask formula, macos-26 CI & release workflows, and root README.md verified live on Apple Silicon Mac mini (103/103 tests, 0 warnings, VALID DMG, OK SHA256SUMS, OK appcast XML)
 
 ### Pending Todos
 
@@ -136,6 +138,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T13:17:08.000Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-12-03T13:27:08.000Z
+Stopped at: Completed 06-03-PLAN.md
 Resume file: None
