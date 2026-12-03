@@ -43,6 +43,8 @@ public struct AgentSettings: Equatable, Sendable {
     public var uiAudioFeedbackEnabled: Bool
     public var hapticFeedbackEnabled: Bool
     public var elevatedOverlayLevel: Bool
+    public var xboxBackendKind: XboxStreamingBackendKind
+    public var showXboxGuideHint: Bool
 
     public static let `default` = AgentSettings()
 
@@ -52,7 +54,9 @@ public struct AgentSettings: Equatable, Sendable {
         diagnosticBannerEnabled: Bool = false,
         uiAudioFeedbackEnabled: Bool = true,
         hapticFeedbackEnabled: Bool = true,
-        elevatedOverlayLevel: Bool = false
+        elevatedOverlayLevel: Bool = false,
+        xboxBackendKind: XboxStreamingBackendKind = .auto,
+        showXboxGuideHint: Bool = true
     ) {
         self.fallbackChordPreset = fallbackChordPreset
         self.diagnosticSoundEnabled = diagnosticSoundEnabled
@@ -60,6 +64,8 @@ public struct AgentSettings: Equatable, Sendable {
         self.uiAudioFeedbackEnabled = uiAudioFeedbackEnabled
         self.hapticFeedbackEnabled = hapticFeedbackEnabled
         self.elevatedOverlayLevel = elevatedOverlayLevel
+        self.xboxBackendKind = xboxBackendKind
+        self.showXboxGuideHint = showXboxGuideHint
     }
 }
 

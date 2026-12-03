@@ -58,19 +58,29 @@ public struct AppStateMachine: Sendable {
     }
 
     @discardableResult
-    public mutating func handleTrigger(_ event: TriggerEvent, at now: TimeInterval) -> [AppEffect] {
-        if presentation.isVisible {
+    public mutating func handleTrigger(
+        _ event: TriggerEvent,
+        at now: TimeInterval,
+        activeXboxStream: XboxActiveStreamSession? = nil
+    ) -> [AppEffect] {
+        switch GuideArbitrationPolicy.decide(
+            triggerKind: event.kind,
+            overlayPresentation: presentation,
+            activeXboxStream: activeXboxStream
+        ) {
+        case .dismissOverlay:
             return dismissOverlay(at: now)
+        case .passThroughToXboxStream:
+            return []
+        case .summonOverlay:
+            let target: OverlayPresentation
+            if event.kind == .guideLongPress && longPressOpensFullScreenHub {
+                target = .fullScreenHub
+            } else {
+                target = .compactBar
+            }
+            return showOverlay(target, at: now)
         }
-
-        let target: OverlayPresentation
-        switch event.kind {
-        case .guideShortPress, .fallbackChord:
-            target = .compactBar
-        case .guideLongPress:
-            target = longPressOpensFullScreenHub ? .fullScreenHub : .compactBar
-        }
-        return showOverlay(target, at: now)
     }
 
     @discardableResult
