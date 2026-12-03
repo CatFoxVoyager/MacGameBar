@@ -49,7 +49,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Onboarding & Open-Source Distribution (`ONBD`)
 
-- [ ] **ONBD-01**: User is guided on first run through an onboarding wizard with live-polled System Settings deep-links for Input Monitoring and Accessibility permissions, `/Applications` install check, and a step-by-step checklist to disable macOS Game Controllers and Steam Guide-button conflicts
+- [ ] **ONBD-01**: User is guided on first run through an onboarding wizard with live-polled System Settings deep-links for Input Monitoring and Accessibility permissions, `/Applications` install check, and step-by-step checklist to disable macOS Game Controllers and Steam Guide-button conflicts
 - [ ] **ONBD-02**: Maintainers and contributors can build and run pure-Swift unit tests (`MacGameBarCore`) cleanly via XcodeGen + GitHub Actions macOS Apple Silicon CI, sign locally with a persistent dev certificate (preventing TCC CDHash resets), and package releases with Sparkle auto-updates, notarized DMG, and Homebrew Cask
 
 ## v2 Requirements
@@ -89,36 +89,36 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AGENT-01 | Pending | Pending |
-| AGENT-02 | Pending | Pending |
-| AGENT-03 | Pending | Pending |
-| INPUT-01 | Pending | Pending |
-| INPUT-02 | Pending | Pending |
-| INPUT-03 | Pending | Pending |
-| INPUT-04 | Pending | Pending |
-| UI-01 | Pending | Pending |
-| UI-02 | Pending | Pending |
-| UI-03 | Pending | Pending |
-| UI-04 | Pending | Pending |
-| XBOX-01 | Pending | Pending |
-| XBOX-02 | Pending | Pending |
-| XBOX-03 | Pending | Pending |
-| XBOX-04 | Pending | Pending |
-| STEAM-01 | Pending | Pending |
-| STEAM-02 | Pending | Pending |
-| STEAM-03 | Pending | Pending |
-| SESS-01 | Pending | Pending |
-| SESS-02 | Pending | Pending |
-| SESS-03 | Pending | Pending |
-| SESS-04 | Pending | Pending |
-| ONBD-01 | Pending | Pending |
-| ONBD-02 | Pending | Pending |
+| AGENT-01 | Phase 1 | Pending |
+| AGENT-02 | Phase 1 | Pending |
+| AGENT-03 | Phase 1 | Pending |
+| INPUT-01 | Phase 1 | Pending |
+| INPUT-02 | Phase 1 | Pending |
+| INPUT-03 | Phase 2 | Pending |
+| INPUT-04 | Phase 2 | Pending |
+| UI-01 | Phase 2 | Pending |
+| UI-02 | Phase 5 | Pending |
+| UI-03 | Phase 5 | Pending |
+| UI-04 | Phase 2 | Pending |
+| XBOX-01 | Phase 4 | Pending |
+| XBOX-02 | Phase 4 | Pending |
+| XBOX-03 | Phase 4 | Pending |
+| XBOX-04 | Phase 4 | Pending |
+| STEAM-01 | Phase 3 | Pending |
+| STEAM-02 | Phase 3 | Pending |
+| STEAM-03 | Phase 3 | Pending |
+| SESS-01 | Phase 5 | Pending |
+| SESS-02 | Phase 5 | Pending |
+| SESS-03 | Phase 5 | Pending |
+| SESS-04 | Phase 5 | Pending |
+| ONBD-01 | Phase 6 | Pending |
+| ONBD-02 | Phase 6 | Pending |
 
 **Coverage:**
 - v1 requirements: 24 total
-- Mapped to phases: 0
-- Unmapped: 24 (awaiting roadmap creation)
+- Mapped to phases: 24
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-03*
-*Last updated: 2026-12-03 after initial definition*
+*Last updated: 2026-12-03 after roadmap creation*
