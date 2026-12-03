@@ -9,46 +9,6 @@ private enum DefaultsKey {
     static let diagnosticBannerEnabled = "com.macgamebar.settings.diagnosticBannerEnabled"
 }
 
-private final class NoOpControllerInputService: ControllerInputServing, Sendable {
-    var signalStream: AsyncStream<RawInputSignal> {
-        AsyncStream { continuation in
-            continuation.finish()
-        }
-    }
-
-    var controllersStream: AsyncStream<[ControllerSnapshot]> {
-        AsyncStream { continuation in
-            continuation.finish()
-        }
-    }
-
-    func start() {}
-    func stop() {}
-    func refreshHIDMonitoring() {}
-}
-
-private struct NoOpPermissionsChecker: PermissionsChecking {
-    func inputMonitoringStatus() -> InputMonitoringStatus {
-        .unknown
-    }
-
-    func requestInputMonitoringAccess() -> Bool {
-        false
-    }
-
-    func openInputMonitoringSettings() {}
-    func openGameControllerSettings() {}
-}
-
-private struct NoOpLoginItemManager: LoginItemManaging {
-    func currentStatus() -> LoginItemStatus {
-        .notRegistered
-    }
-
-    func setEnabled(_ enabled: Bool) throws {}
-    func openLoginItemsSettings() {}
-}
-
 @MainActor
 @Observable
 public final class AgentCoordinator {
@@ -59,9 +19,14 @@ public final class AgentCoordinator {
     private let inputService: any ControllerInputServing
     private let permissionsChecker: any PermissionsChecking
     private let loginItemManager: any LoginItemManaging
+    private let feedbackService: DiagnosticFeedbackService
+    private let clock: any MonotonicClock
     private let userDefaults: UserDefaults
 
+    private var triggerEngine: TriggerEngine
+    private var signalTask: Task<Void, Never>?
     private var controllersTask: Task<Void, Never>?
+    private var deadlineTask: Task<Void, Never>?
     private var pulseResetTask: Task<Void, Never>?
 
     public private(set) var connectedControllers: [ControllerSnapshot] = []
@@ -85,17 +50,23 @@ public final class AgentCoordinator {
         inputService: (any ControllerInputServing)? = nil,
         permissionsChecker: (any PermissionsChecking)? = nil,
         loginItemManager: (any LoginItemManaging)? = nil,
+        feedbackService: DiagnosticFeedbackService? = nil,
+        clock: (any MonotonicClock)? = nil,
         userDefaults: UserDefaults = .standard,
         bundlePath: String = Bundle.main.bundlePath,
         homeDirectory: String = NSHomeDirectory()
     ) {
-        let resolvedInputService = inputService ?? NoOpControllerInputService()
-        let resolvedPermissionsChecker = permissionsChecker ?? NoOpPermissionsChecker()
-        let resolvedLoginItemManager = loginItemManager ?? NoOpLoginItemManager()
+        let resolvedInputService = inputService ?? DualGamepadAdapter()
+        let resolvedPermissionsChecker = permissionsChecker ?? PermissionsService()
+        let resolvedLoginItemManager = loginItemManager ?? LoginItemService()
+        let resolvedFeedbackService = feedbackService ?? DiagnosticFeedbackService()
+        let resolvedClock = clock ?? SystemMonotonicClock()
 
         self.inputService = resolvedInputService
         self.permissionsChecker = resolvedPermissionsChecker
         self.loginItemManager = resolvedLoginItemManager
+        self.feedbackService = resolvedFeedbackService
+        self.clock = resolvedClock
         self.userDefaults = userDefaults
         self.isInstalledInApplications = ApplicationInstallLocation.isInstalledInApplications(
             bundlePath: bundlePath,
@@ -112,6 +83,7 @@ public final class AgentCoordinator {
             diagnosticSoundEnabled: soundEnabled,
             diagnosticBannerEnabled: bannerEnabled
         )
+        self.triggerEngine = TriggerEngine(fallbackChordPreset: persistedPreset)
 
         self.permissionsStatus = resolvedPermissionsChecker.inputMonitoringStatus()
         self.loginItemStatus = resolvedLoginItemManager.currentStatus()
@@ -126,11 +98,15 @@ public final class AgentCoordinator {
         controllersTask = Task { [weak self] in
             for await snapshots in controllersStream {
                 guard let self, !Task.isCancelled else { break }
-                self.connectedControllers = snapshots
-                if let activeID = self.activeControllerID,
-                   !snapshots.contains(where: { $0.id == activeID }) {
-                    self.activeControllerID = snapshots.first?.id
-                }
+                self.applyConnectedControllers(snapshots)
+            }
+        }
+
+        let signalStream = inputService.signalStream
+        signalTask = Task { [weak self] in
+            for await signal in signalStream {
+                guard let self, !Task.isCancelled else { break }
+                self.handleRawSignal(signal)
             }
         }
 
@@ -140,10 +116,17 @@ public final class AgentCoordinator {
 
     public func stop() {
         guard isRunning else { return }
+
+        signalTask?.cancel()
+        signalTask = nil
         controllersTask?.cancel()
         controllersTask = nil
+        deadlineTask?.cancel()
+        deadlineTask = nil
         pulseResetTask?.cancel()
         pulseResetTask = nil
+
+        feedbackService.dismissBanner()
         inputService.stop()
         isPulsing = false
         isRunning = false
@@ -151,8 +134,14 @@ public final class AgentCoordinator {
     }
 
     public func refreshSystemStatuses() {
+        let previousPermissions = permissionsStatus
         permissionsStatus = permissionsChecker.inputMonitoringStatus()
         loginItemStatus = loginItemManager.currentStatus()
+
+        if permissionsStatus == .granted && previousPermissions != .granted {
+            inputService.refreshHIDMonitoring()
+            logger.info("Input Monitoring transitioned to granted; refreshed passive HID monitoring")
+        }
     }
 
     public func setLoginItemEnabled(_ enabled: Bool) {
@@ -167,6 +156,8 @@ public final class AgentCoordinator {
     public func updateFallbackChordPreset(_ preset: FallbackChordPreset) {
         settings.fallbackChordPreset = preset
         userDefaults.set(preset.rawValue, forKey: DefaultsKey.fallbackChordPreset)
+        let outputs = triggerEngine.setFallbackChordPreset(preset)
+        processEngineOutputs(outputs)
         logger.info("Updated fallback chord preset to \(preset.rawValue, privacy: .public)")
     }
 
@@ -178,6 +169,9 @@ public final class AgentCoordinator {
     public func setDiagnosticBannerEnabled(_ enabled: Bool) {
         settings.diagnosticBannerEnabled = enabled
         userDefaults.set(enabled, forKey: DefaultsKey.diagnosticBannerEnabled)
+        if !enabled {
+            feedbackService.dismissBanner()
+        }
     }
 
     public func clearTriggerLog() {
@@ -185,8 +179,9 @@ public final class AgentCoordinator {
     }
 
     public func requestInputMonitoringAccess() {
-        _ = permissionsChecker.requestInputMonitoringAccess()
-        permissionsStatus = permissionsChecker.inputMonitoringStatus()
+        let granted = permissionsChecker.requestInputMonitoringAccess()
+        let updatedStatus = permissionsChecker.inputMonitoringStatus()
+        permissionsStatus = granted ? .granted : updatedStatus
         if permissionsStatus == .granted {
             inputService.refreshHIDMonitoring()
         }
@@ -207,6 +202,7 @@ public final class AgentCoordinator {
     public func recordDiagnosticTrigger(_ event: TriggerEvent) {
         triggerLog.append(event)
         activeControllerID = event.controllerID
+        applyActiveMarkerToConnectedControllers()
         isPulsing = true
 
         pulseResetTask?.cancel()
@@ -216,8 +212,163 @@ public final class AgentCoordinator {
             self.isPulsing = false
         }
 
+        if settings.diagnosticSoundEnabled || settings.diagnosticBannerEnabled {
+            feedbackService.presentFeedback(
+                for: event,
+                soundEnabled: settings.diagnosticSoundEnabled,
+                bannerEnabled: settings.diagnosticBannerEnabled
+            )
+        }
+
         logger.notice(
-            "Trigger recorded: kind=\(event.kind.displayName, privacy: .public) source=\(event.source.displayName, privacy: .public) holdMs=\(event.holdDurationMs, privacy: .public)"
+            "Trigger recorded: kind=\(event.kind.displayName, privacy: .public) source=\(event.source.displayName, privacy: .public) controller=\(event.controllerName, privacy: .public) holdMs=\(event.holdDurationMs, privacy: .public)"
         )
+    }
+
+    private func handleRawSignal(_ signal: RawInputSignal) {
+        let outputs = triggerEngine.handle(
+            signal,
+            at: clock.now,
+            wallDate: clock.wallDate,
+            controllerNameResolver: { [weak self] id in
+                self?.resolveControllerName(for: id) ?? id.rawValue
+            }
+        )
+        processEngineOutputs(outputs)
+    }
+
+    private func processEngineOutputs(_ outputs: [TriggerEngineOutput]) {
+        for output in outputs {
+            switch output {
+            case .trigger(let event):
+                let attributed = attributeTriggerEvent(event)
+                recordDiagnosticTrigger(attributed)
+
+            case .scheduleTimer(let deadline):
+                scheduleDeadlineTask(for: deadline)
+
+            case .cancelTimers:
+                deadlineTask?.cancel()
+                deadlineTask = nil
+            }
+        }
+    }
+
+    private func scheduleDeadlineTask(for deadline: TimeInterval) {
+        deadlineTask?.cancel()
+        deadlineTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let remaining = deadline - self.clock.now
+                if remaining <= 0 {
+                    break
+                }
+                let sleepNanoseconds = UInt64((remaining * 1_000_000_000.0).rounded(.up))
+                try? await Task.sleep(nanoseconds: max(1_000_000, sleepNanoseconds))
+            }
+
+            guard let self, !Task.isCancelled else { return }
+            self.deadlineTask = nil
+            let tickOutputs = self.triggerEngine.tick(
+                at: self.clock.now,
+                wallDate: self.clock.wallDate,
+                controllerNameResolver: { [weak self] id in
+                    self?.resolveControllerName(for: id) ?? id.rawValue
+                }
+            )
+            self.processEngineOutputs(tickOutputs)
+        }
+    }
+
+    private func applyConnectedControllers(_ snapshots: [ControllerSnapshot]) {
+        if let activeID = activeControllerID,
+           !snapshots.contains(where: { $0.id == activeID }) {
+            activeControllerID = snapshots.first?.id
+        } else if activeControllerID == nil, snapshots.count == 1 {
+            activeControllerID = snapshots.first?.id
+        }
+
+        connectedControllers = snapshots.map { snapshot in
+            ControllerSnapshot(
+                id: snapshot.id,
+                name: snapshot.name,
+                transport: snapshot.transport,
+                batteryLevel: snapshot.batteryLevel,
+                batteryState: snapshot.batteryState,
+                isActive: snapshot.id == activeControllerID
+            )
+        }
+    }
+
+    private func applyActiveMarkerToConnectedControllers() {
+        connectedControllers = connectedControllers.map { snapshot in
+            ControllerSnapshot(
+                id: snapshot.id,
+                name: snapshot.name,
+                transport: snapshot.transport,
+                batteryLevel: snapshot.batteryLevel,
+                batteryState: snapshot.batteryState,
+                isActive: snapshot.id == activeControllerID
+            )
+        }
+    }
+
+    private func resolveControllerName(for controllerID: ControllerID) -> String {
+        if let exactMatch = connectedControllers.first(where: { $0.id == controllerID }) {
+            return exactMatch.name
+        }
+
+        if controllerID.rawValue.hasPrefix("hid:") {
+            if let attributed = preferredConnectedControllerForHIDAttribution() {
+                return attributed.name
+            }
+            if controllerID.rawValue.hasPrefix("hid:045e:") {
+                return "Xbox Wireless Controller"
+            }
+        }
+
+        return controllerID.rawValue
+    }
+
+    private func preferredConnectedControllerForHIDAttribution() -> ControllerSnapshot? {
+        if connectedControllers.count == 1 {
+            return connectedControllers.first
+        }
+
+        if let activeID = activeControllerID,
+           let activeMatch = connectedControllers.first(where: { $0.id == activeID }) {
+            return activeMatch
+        }
+
+        return connectedControllers.first
+    }
+
+    private func attributeTriggerEvent(_ event: TriggerEvent) -> TriggerEvent {
+        if let exactMatch = connectedControllers.first(where: { $0.id == event.controllerID }) {
+            return TriggerEvent(
+                id: event.id,
+                kind: event.kind,
+                source: event.source,
+                controllerID: exactMatch.id,
+                controllerName: exactMatch.name,
+                timestamp: event.timestamp,
+                holdDurationMs: event.holdDurationMs
+            )
+        }
+
+        if event.source == .ioHID,
+           let attributed = preferredConnectedControllerForHIDAttribution() {
+            return TriggerEvent(
+                id: event.id,
+                kind: event.kind,
+                source: event.source,
+                controllerID: attributed.id,
+                controllerName: attributed.name,
+                timestamp: event.timestamp,
+                holdDurationMs: event.holdDurationMs
+            )
+        }
+
+        return event
     }
 }
