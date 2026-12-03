@@ -37,7 +37,7 @@
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 5 of 6 · 94% · executing (ready for 05-03-PLAN.md)"
+    "reason": "Phase 5 of 6 · 100% of planned work · ready for phase 5 verification"
   },
-  "updated_at": "2026-12-03T12:37:00.000Z"
+  "updated_at": "2026-12-03T12:48:00.000Z"
 }

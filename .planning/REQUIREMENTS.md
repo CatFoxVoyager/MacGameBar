@@ -23,8 +23,8 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Overlay & Full-Screen Hub (`UI`)
 
 - [x] **UI-01**: User can summon a floating translucent Game Bar overlay above the desktop, native macOS Full-Screen Spaces, and borderless games without triggering a macOS Space switch or degrading Metal scanout when dismissed
-- [ ] **UI-02**: User can view controller connection/battery status, current clock, active session strip, a unified "Continue Playing" row (merging recent Steam and Xbox Play sessions), and quick Xbox Play & Steam shortcuts in the compact overlay
-- [ ] **UI-03**: User can toggle (`Y`) between the compact floating Game Bar and an expandable 10-foot Full-Screen Library Hub (TV-readable cover-art grid) and collapse/dismiss cleanly with `B`
+- [x] **UI-02**: User can view controller connection/battery status, current clock, active session strip, a unified "Continue Playing" row (merging recent Steam and Xbox Play sessions), and quick Xbox Play & Steam shortcuts in the compact overlay
+- [x] **UI-03**: User can toggle (`Y`) between the compact floating Game Bar and an expandable 10-foot Full-Screen Library Hub (TV-readable cover-art grid) and collapse/dismiss cleanly with `B`
 - [x] **UI-04**: User sees persistent context-sensitive Xbox button glyph prompts (`[A] Launch`, `[B] Close`, `[X] Quit`, `[Y] Expand Hub`) and optional subtle audio/haptic focus feedback throughout the UI
 
 ### Xbox Play — Cloud Gaming & Remote Play (`XBOX`)
@@ -42,10 +42,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Session Lifecycle Management (`SESS`)
 
-- [ ] **SESS-01**: System tracks active gaming sessions across Xbox streams and Steam games (including native arm64, Rosetta 2, and Wine/CrossOver processes) and surfaces them in the Active Sessions strip
-- [ ] **SESS-02**: User can switch focus to any active gaming session or resume the current game/stream with a single controller press without keyboard or mouse
-- [ ] **SESS-03**: User can gracefully quit a running game or stream from MacGameBar (`terminate()`), escalating after timeout to a focus-trapped controller-confirmed Force Quit modal (defaulting to Cancel) without terminating `steam_osx` or breaking Steam Cloud sync
-- [ ] **SESS-04**: System automatically returns focus to MacGameBar when a launched game or Xbox stream exits so the user is never stranded on the macOS desktop
+- [x] **SESS-01**: System tracks active gaming sessions across Xbox streams and Steam games (including native arm64, Rosetta 2, and Wine/CrossOver processes) and surfaces them in the Active Sessions strip
+- [x] **SESS-02**: User can switch focus to any active gaming session or resume the current game/stream with a single controller press without keyboard or mouse
+- [x] **SESS-03**: User can gracefully quit a running game or stream from MacGameBar (`terminate()`), escalating after timeout to a focus-trapped controller-confirmed Force Quit modal (defaulting to Cancel) without terminating `steam_osx` or breaking Steam Cloud sync
+- [x] **SESS-04**: System automatically returns focus to MacGameBar when a launched game or Xbox stream exits so the user is never stranded on the macOS desktop
 
 ### Onboarding & Open-Source Distribution (`ONBD`)
 
@@ -99,8 +99,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INPUT-03 | Phase 2 | Complete |
 | INPUT-04 | Phase 2 | Complete |
 | UI-01 | Phase 2 | Complete |
-| UI-02 | Phase 5 | Pending |
-| UI-03 | Phase 5 | Pending |
+| UI-02 | Phase 5 | Complete |
+| UI-03 | Phase 5 | Complete |
 | UI-04 | Phase 2 | Complete |
 | XBOX-01 | Phase 4 | Complete |
 | XBOX-02 | Phase 4 | Complete |
@@ -109,10 +109,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | STEAM-01 | Phase 3 | Complete |
 | STEAM-02 | Phase 3 | Complete |
 | STEAM-03 | Phase 3 | Complete |
-| SESS-01 | Phase 5 | Pending |
-| SESS-02 | Phase 5 | Pending |
-| SESS-03 | Phase 5 | Pending |
-| SESS-04 | Phase 5 | Pending |
+| SESS-01 | Phase 5 | Complete |
+| SESS-02 | Phase 5 | Complete |
+| SESS-03 | Phase 5 | Complete |
+| SESS-04 | Phase 5 | Complete |
 | ONBD-01 | Phase 6 | Pending |
 | ONBD-02 | Phase 6 | Pending |
 

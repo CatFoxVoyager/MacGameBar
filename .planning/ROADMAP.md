@@ -128,7 +128,7 @@ Plans:
   3. User sees active Xbox streams and Steam games (including native arm64, Rosetta 2, and Wine/CrossOver titles) tracked in the Active Sessions strip and switches focus or resumes any session with a single controller press.
   4. User gracefully quits a running game or stream (`terminate()`), escalating after timeout to a focus-trapped controller-confirmed Force Quit modal (defaulting to Cancel) without terminating `steam_osx` or breaking Steam Cloud sync.
   5. When a launched game or Xbox stream exits, focus automatically returns to MacGameBar so the user is never stranded on the macOS desktop.
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans executed
 
 Plans:
 **Wave 1**
@@ -138,7 +138,7 @@ Plans:
 - [x] 05-02-PLAN.md — Live NSWorkspace/libproc/CGWindowList SessionManagerService, smooth animated OverlayPanelController.setPresentation expansion, and full AgentCoordinator hub/session lifecycle wiring
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 05-03-PLAN.md — Ecosystem-aware GameCoverCardView, ActiveSessionStripView, 10-foot FullScreenHubView, upgraded CompactOverlayView, OverlayContainerView in MacGameBarAppShell, and full signed bundle gate
+- [x] 05-03-PLAN.md — Ecosystem-aware GameCoverCardView, ActiveSessionStripView, 10-foot FullScreenHubView, upgraded CompactOverlayView, OverlayContainerView in MacGameBarAppShell, and full signed bundle gate
 **UI hint:** yes
 
 ### Phase 6: Guided Onboarding Wizard & Open-Source Release Packaging
@@ -163,5 +163,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Translucent Game Bar Overlay, Gamepad Navigation & Input Isolation | 3/3 | In Progress | - |
 | 3. Steam Library Discovery, Artwork & One-Press Launching | 3/3 | In Progress | - |
 | 4. Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration | 3/3 | In Progress | - |
-| 5. Unified Couch Hub & Session Lifecycle Control | 2/3 | In Progress | - |
+| 5. Unified Couch Hub & Session Lifecycle Control | 3/3 | In Progress | - |
 | 6. Guided Onboarding Wizard & Open-Source Release Packaging | 0/TBD | Not started | - |
