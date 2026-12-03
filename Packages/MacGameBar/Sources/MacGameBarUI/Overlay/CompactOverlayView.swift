@@ -74,8 +74,8 @@ public struct CompactOverlayView: View {
                     title: "Xbox Cloud Gaming",
                     isEnabled: true,
                     contextualPrompts: [
-                        XboxGlyphPrompt(button: .a, label: "Select", isEmphasized: true),
-                        XboxGlyphPrompt(button: .x, label: "Inspect")
+                        XboxGlyphPrompt(button: .a, label: "Launch Cloud Gaming", isEmphasized: true),
+                        XboxGlyphPrompt(button: .x, label: "Runtime Info")
                     ]
                 ),
                 FocusNode(
@@ -83,8 +83,8 @@ public struct CompactOverlayView: View {
                     title: "Xbox Remote Play",
                     isEnabled: true,
                     contextualPrompts: [
-                        XboxGlyphPrompt(button: .a, label: "Select", isEmphasized: true),
-                        XboxGlyphPrompt(button: .x, label: "Inspect")
+                        XboxGlyphPrompt(button: .a, label: "Launch Remote Play", isEmphasized: true),
+                        XboxGlyphPrompt(button: .x, label: "Check Network")
                     ]
                 ),
                 FocusNode(
@@ -189,6 +189,27 @@ public struct CompactOverlayView: View {
                 .transition(.opacity)
             }
 
+            if isShowingRemotePlayDiagnosticBanner {
+                RemotePlayDiagnosticBannerView(
+                    state: coordinator.remotePlayDiagnosticState,
+                    focusedNodeID: coordinator.activeModal.isPresented ? nil : coordinator.focusedNodeID,
+                    onRetry: {
+                        coordinator.retryRemotePlayLaunch()
+                    },
+                    onLaunchAnyway: {
+                        coordinator.dismissRemotePlayDiagnostic()
+                        coordinator.launchXboxStream(.remotePlay, bypassRemotePlayProbe: true)
+                    },
+                    onOpenLocalNetworkSettings: {
+                        coordinator.openLocalNetworkSettings()
+                    },
+                    onDismiss: {
+                        coordinator.dismissRemotePlayDiagnostic()
+                    }
+                )
+                .transition(.opacity)
+            }
+
             if case .confirmation(let modal) = coordinator.activeModal {
                 OverlayConfirmationModalView(
                     modal: modal,
@@ -204,6 +225,7 @@ public struct CompactOverlayView: View {
             }
         }
         .animation(.easeInOut(duration: 0.18), value: coordinator.launchProgress.isLaunching)
+        .animation(.easeInOut(duration: 0.18), value: isShowingRemotePlayDiagnosticBanner)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay {
@@ -212,21 +234,44 @@ public struct CompactOverlayView: View {
         }
         .preferredColorScheme(.dark)
         .onAppear {
-            coordinator.registerFocusGraph(
-                Self.defaultFocusGraph(steamGames: coordinator.steamGames),
-                preservingFocus: true
-            )
+            syncFocusGraph()
         }
         .onChange(of: coordinator.steamGames) { _, updatedGames in
-            coordinator.registerFocusGraph(
-                Self.defaultFocusGraph(steamGames: updatedGames),
-                preservingFocus: true
-            )
+            syncFocusGraph(steamGames: updatedGames)
+        }
+        .onChange(of: coordinator.remotePlayDiagnosticState) { _, _ in
+            syncFocusGraph()
+        }
+        .onChange(of: coordinator.launchProgress.isLaunching) { _, _ in
+            syncFocusGraph()
         }
     }
 
     private var launcherCards: [LauncherCardModel] {
         let gameCount = visibleSteamGames.count
+        let resolvedBackendLabel = coordinator.resolvedXboxBackend.resolved.shortLabel
+        let resolvedBadgeLabel = compactXboxBackendBadgeLabel
+
+        let isCloudActive = coordinator.activeXboxStream?.mode == .cloudGaming
+        let xboxCloudSubtitle: LocalizedStringKey = isCloudActive
+            ? "Active stream — press A to relaunch"
+            : "Stream Xbox Game Pass full screen via \(resolvedBackendLabel)"
+        let xboxCloudBadge: LocalizedStringKey = isCloudActive
+            ? "Active"
+            : LocalizedStringKey(resolvedBadgeLabel)
+
+        let isRemoteActive = coordinator.activeXboxStream?.mode == .remotePlay
+        let xboxRemoteSubtitle: LocalizedStringKey
+        if isRemoteActive {
+            xboxRemoteSubtitle = "Active stream — press A to relaunch"
+        } else if coordinator.remotePlayDiagnosticState.isActiveBanner {
+            xboxRemoteSubtitle = LocalizedStringKey(coordinator.remotePlayDiagnosticState.headline)
+        } else {
+            xboxRemoteSubtitle = "Stream your home Xbox console via \(resolvedBackendLabel)"
+        }
+        let xboxRemoteBadge: LocalizedStringKey = isRemoteActive
+            ? "Active"
+            : LocalizedStringKey(resolvedBadgeLabel)
 
         let steamBigPictureBadge: LocalizedStringKey = coordinator.isSteamInstalled ? "Ready" : "Not Found"
 
@@ -247,17 +292,17 @@ public struct CompactOverlayView: View {
             LauncherCardModel(
                 id: NodeID.xboxCloud,
                 title: "Xbox Cloud Gaming",
-                subtitle: "Stream Xbox Game Pass titles in full screen (Phase 4)",
+                subtitle: xboxCloudSubtitle,
                 symbolName: "cloud.fill",
-                badge: "Xbox",
+                badge: xboxCloudBadge,
                 tint: Color(red: 0.16, green: 0.84, blue: 0.48)
             ),
             LauncherCardModel(
                 id: NodeID.xboxRemote,
                 title: "Xbox Remote Play",
-                subtitle: "Stream directly from your home Xbox console (Phase 4)",
+                subtitle: xboxRemoteSubtitle,
                 symbolName: "tv.and.mediabox",
-                badge: "Console",
+                badge: xboxRemoteBadge,
                 tint: Color(red: 0.22, green: 0.78, blue: 0.62)
             ),
             LauncherCardModel(
@@ -473,6 +518,7 @@ public struct CompactOverlayView: View {
         HStack(spacing: 14) {
             let isSessionFocused = isNodeFocused(NodeID.activeSession)
             let isCloseFocused = isNodeFocused(NodeID.closeOverlay)
+            let activeStream = coordinator.activeXboxStream
 
             Button {
                 coordinator.activateNodeFromPointer(NodeID.activeSession)
@@ -482,32 +528,59 @@ public struct CompactOverlayView: View {
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.18))
                             .frame(width: 42, height: 42)
-                        Image(systemName: "play.circle.fill")
-                            .font(.system(size: 22, weight: .bold))
-                            .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
+                        Image(
+                            systemName: activeStream.map {
+                                $0.mode == .cloudGaming ? "cloud.fill" : "tv.and.mediabox"
+                            } ?? "play.circle.fill"
+                        )
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
                     }
 
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 8) {
-                            Text("Active Session")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(Color.white)
+                            if let activeStream {
+                                Text(LocalizedStringKey(activeStream.mode.displayName))
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(Color.white)
 
-                            Text("Ready")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.16))
-                                )
+                                Text("Live")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        Capsule(style: .continuous)
+                                            .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.18))
+                                    )
+                            } else {
+                                Text("Active Session")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(Color.white)
+
+                                Text("Ready")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(CouchFocusRingModifier.defaultAccentColor)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        Capsule(style: .continuous)
+                                            .fill(CouchFocusRingModifier.defaultAccentColor.opacity(0.16))
+                                    )
+                            }
                         }
 
-                        Text("No game running. Press A to test focus-trapped confirmation or X for details.")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.76))
-                            .lineLimit(2)
+                        if let activeStream {
+                            Text("\(activeStream.backendDisplayName) • Short Guide: Xbox Dashboard • Hold Guide: MacGameBar")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(0.78))
+                                .lineLimit(2)
+                        } else {
+                            Text("No game running. Press A to test focus-trapped confirmation or X for details.")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(0.76))
+                                .lineLimit(2)
+                        }
                     }
 
                     Spacer(minLength: 8)
@@ -819,9 +892,23 @@ public struct CompactOverlayView: View {
         detailMessage: String,
         isColdStart: Bool
     ) -> some View {
-        let subtitle: LocalizedStringKey = isColdStart
-            ? "Waiting for Steam to start and take focus..."
-            : "Handing focus to \(targetTitle)..."
+        let isXboxRemotePlay = targetTitle == XboxStreamMode.remotePlay.displayName
+        let isXboxCloudGaming = targetTitle == XboxStreamMode.cloudGaming.displayName
+        let isXboxLaunch = isXboxRemotePlay || isXboxCloudGaming
+        let accentColor = isXboxLaunch
+            ? CouchFocusRingModifier.defaultAccentColor
+            : GameCoverCardView.steamAccentColor
+
+        let subtitle: LocalizedStringKey
+        if isXboxRemotePlay {
+            subtitle = "Waking Xbox console and opening stream..."
+        } else if isXboxCloudGaming {
+            subtitle = "Preparing full-screen controller stream..."
+        } else if isColdStart {
+            subtitle = "Waiting for Steam to start and take focus..."
+        } else {
+            subtitle = "Handing focus to \(targetTitle)..."
+        }
 
         return ZStack {
             Color.black.opacity(0.58)
@@ -830,16 +917,16 @@ public struct CompactOverlayView: View {
             VStack(spacing: 14) {
                 ProgressView()
                     .controlSize(.large)
-                    .tint(GameCoverCardView.steamAccentColor)
+                    .tint(accentColor)
 
-                Text(targetTitle)
+                Text(LocalizedStringKey(targetTitle))
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(GameCoverCardView.steamAccentColor)
+                    .foregroundStyle(accentColor)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 3)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(GameCoverCardView.steamAccentColor.opacity(0.18))
+                            .fill(accentColor.opacity(0.18))
                     )
                     .lineLimit(1)
 
@@ -867,7 +954,7 @@ public struct CompactOverlayView: View {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(GameCoverCardView.steamAccentColor.opacity(0.45), lineWidth: 1.2)
+                    .strokeBorder(accentColor.opacity(0.45), lineWidth: 1.2)
             }
             .shadow(color: Color.black.opacity(0.55), radius: 28, x: 0, y: 12)
         }
@@ -899,8 +986,48 @@ public struct CompactOverlayView: View {
         )
     }
 
+    private var isShowingRemotePlayDiagnosticBanner: Bool {
+        coordinator.remotePlayDiagnosticState.isActiveBanner && !coordinator.launchProgress.isLaunching
+    }
+
+    private func syncFocusGraph(steamGames: [GameCatalogItem]? = nil) {
+        if isShowingRemotePlayDiagnosticBanner {
+            coordinator.registerFocusGraph(
+                RemotePlayDiagnosticBannerView.focusGraph(for: coordinator.remotePlayDiagnosticState),
+                preservingFocus: false
+            )
+        } else {
+            coordinator.registerFocusGraph(
+                Self.defaultFocusGraph(steamGames: steamGames ?? coordinator.steamGames),
+                preservingFocus: true
+            )
+        }
+    }
+
+    private var compactXboxBackendBadgeLabel: String {
+        switch coordinator.resolvedXboxBackend.resolved {
+        case .chromiumAppMode(let browser):
+            switch browser.brand {
+            case .microsoftEdge:
+                return "Edge"
+            case .googleChrome:
+                return "Chrome"
+            case .braveBrowser:
+                return "Brave"
+            case .chromium:
+                return "Chromium"
+            }
+        case .wkWebView:
+            return "WebKit"
+        case .greenlightSidecar:
+            return "Greenlight"
+        }
+    }
+
     private func isNodeFocused(_ id: FocusNodeID) -> Bool {
-        !coordinator.activeModal.isPresented && coordinator.focusedNodeID == id
+        !coordinator.activeModal.isPresented
+            && !isShowingRemotePlayDiagnosticBanner
+            && coordinator.focusedNodeID == id
     }
 
     private var activeZoneID: String {
