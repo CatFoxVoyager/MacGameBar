@@ -9,8 +9,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Agent & Startup (`AGENT`)
 
-- [ ] **AGENT-01**: User can run MacGameBar silently as a background menu-bar agent (`LSUIElement`, no Dock icon) with menu-bar access to settings, controller status, and quit
-- [ ] **AGENT-02**: User can enable or disable automatic launch at macOS login (`SMAppService.mainApp`) so the controller works immediately after Mac mini boot/wake
+- [x] **AGENT-01**: User can run MacGameBar silently as a background menu-bar agent (`LSUIElement`, no Dock icon) with menu-bar access to settings, controller status, and quit
+- [x] **AGENT-02**: User can enable or disable automatic launch at macOS login (`SMAppService.mainApp`) so the controller works immediately after Mac mini boot/wake
 - [ ] **AGENT-03**: User can wake the Mac or power on a sleeping Bluetooth Xbox controller and have MacGameBar automatically re-attach controller input without restarting the app
 
 ### Controller Input & Triggers (`INPUT`)
@@ -91,8 +91,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AGENT-01 | Phase 1 | Pending |
-| AGENT-02 | Phase 1 | Pending |
+| AGENT-01 | Phase 1 | Complete |
+| AGENT-02 | Phase 1 | Complete |
 | AGENT-03 | Phase 1 | Pending |
 | INPUT-01 | Phase 1 | Pending |
 | INPUT-02 | Phase 1 | Pending |
