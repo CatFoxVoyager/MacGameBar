@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 4
-current_phase_name: Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration
-status: verifying
+current_phase: 5
+current_phase_name: Unified Couch Hub & Session Lifecycle Control
+status: executing
 stopped_at: Completed 04-03-PLAN.md
-last_updated: "2026-12-03T12:04:52.515Z"
+last_updated: "2026-12-03T12:21:11.527Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 1 execution started
-state_head: db91815fe5dfcbdfd3deafab72272ba12a0c50af
+state_head: b240b351f0900df4b8b49514c95fe453810a9fae
 progress:
   total_phases: 6
   completed_phases: 0
-  total_plans: 14
+  total_plans: 17
   completed_plans: 14
   percent: 0
 ---
@@ -27,9 +27,9 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 ## Current Position
 
-Phase: 4 (Xbox Play — Cloud Gaming, Remote Play & Guide Arbitration) — READY TO EXECUTE
+Phase: 5 (Unified Couch Hub & Session Lifecycle Control) — READY TO EXECUTE
 Plan: 3 of 3 complete (ready for 03-02-PLAN.md)
-Status: Phase complete — ready for verification
+Status: Ready to execute
 Last activity: 2026-12-03 — Completed 03-01-PLAN.md
 
 Progress: [░░░░░░░░░░] 0%
