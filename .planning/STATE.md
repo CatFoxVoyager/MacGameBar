@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 5
 current_phase_name: Unified Couch Hub & Session Lifecycle Control
 status: executing
-stopped_at: Completed 04-03-PLAN.md
-last_updated: "2026-12-03T12:21:11.527Z"
+stopped_at: Completed 05-01-PLAN.md
+last_updated: "2026-12-03T12:28:56.903Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 1 execution started
-state_head: b240b351f0900df4b8b49514c95fe453810a9fae
+state_head: 100df1504176c4d2cefd5901c6d6a7503a2e2adc
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 17
-  completed_plans: 14
+  completed_plans: 15
   percent: 0
 ---
 
@@ -69,6 +69,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04-xbox-play-cloud-gaming-remote-play-guide-arbitration P01 | 4min | 2 tasks | 8 files |
 | Phase 04-xbox-play-cloud-gaming-remote-play-guide-arbitration P02 | 5 min | 2 tasks | 8 files |
 | Phase 04-xbox-play-cloud-gaming-remote-play-guide-arbitration P03 | 4 min | 2 tasks | 3 files |
+| Phase 05-unified-couch-hub-session-lifecycle-control P01 | 6min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -104,6 +105,7 @@ Recent architectural decisions from research guiding v1 implementation:
 - [Phase 04]: Paused Xbox Remote Play launch on blocking LAN diagnostics while providing xbox.diag.launch-anyway escape hatch for non-Bonjour VLANs
 - [Phase 04]: Synchronized CompactOverlayView FocusGraph across .onAppear, steamGames, remotePlayDiagnosticState, and launchProgress.isLaunching for atomic RemotePlayDiagnosticBannerView focus trapping without @FocusState
 - [Phase 04]: Surfaced concise runtime badges (Edge/Chrome/Brave/Chromium/WebKit/Greenlight) on CompactOverlayView Xbox cards and full runtime/browser diagnostics with scrollable grouped Form bounds in SettingsView
+- [Phase 05]: Locked Foundation-only SessionLifecycleModels, UnifiedLibraryService (Continue Playing recency + HubFilterTab), ProtectedProcessPolicy (blocking steam_osx/steamwebhelper/MacGameBar while allowing Valve games), 3-tier SteamProcessAttributionPolicy, and 5s graceful-to-Force-Quit + auto-return SessionLifecycleEngine (97/97 tests across 20 suites)
 
 ### Pending Todos
 
@@ -126,6 +128,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T12:04:51.821Z
-Stopped at: Completed 04-03-PLAN.md
+Last session: 2026-12-03T12:28:56.179Z
+Stopped at: Completed 05-01-PLAN.md
 Resume file: None
