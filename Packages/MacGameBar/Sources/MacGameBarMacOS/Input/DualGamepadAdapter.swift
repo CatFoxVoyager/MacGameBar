@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import GameController
 import OSLog
 import MacGameBarCore
 
@@ -14,9 +15,11 @@ public final class DualGamepadAdapter: ControllerInputServing, @unchecked Sendab
 
     private let signalContinuation: AsyncStream<RawInputSignal>.Continuation
     private let controllersContinuation: AsyncStream<[ControllerSnapshot]>.Continuation
+    private let navigationContinuation: AsyncStream<NavigationInputSignal>.Continuation
 
     public let signalStream: AsyncStream<RawInputSignal>
     public let controllersStream: AsyncStream<[ControllerSnapshot]>
+    public let navigationStream: AsyncStream<NavigationInputSignal>
 
     private var wakeObserverToken: NSObjectProtocol?
     private var isStarted = false
@@ -30,16 +33,20 @@ public final class DualGamepadAdapter: ControllerInputServing, @unchecked Sendab
 
         let (signals, sigContinuation) = AsyncStream.makeStream(of: RawInputSignal.self)
         let (controllers, ctrlContinuation) = AsyncStream.makeStream(of: [ControllerSnapshot].self)
+        let (navigation, navContinuation) = AsyncStream.makeStream(of: NavigationInputSignal.self)
         self.signalStream = signals
         self.signalContinuation = sigContinuation
         self.controllersStream = controllers
         self.controllersContinuation = ctrlContinuation
+        self.navigationStream = navigation
+        self.navigationContinuation = navContinuation
     }
 
     deinit {
         stop()
         signalContinuation.finish()
         controllersContinuation.finish()
+        navigationContinuation.finish()
     }
 
     public func start() {
@@ -57,10 +64,14 @@ public final class DualGamepadAdapter: ControllerInputServing, @unchecked Sendab
         let inventoryYield: @Sendable ([ControllerSnapshot]) -> Void = { [controllersContinuation] snapshots in
             controllersContinuation.yield(snapshots)
         }
+        let navigationYield: @Sendable (NavigationInputSignal) -> Void = { [navigationContinuation] signal in
+            navigationContinuation.yield(signal)
+        }
 
         gcSource.start(
             onSignal: signalYield,
             onInventoryChange: inventoryYield,
+            onNavigationSignal: navigationYield,
             transportHintProvider: { [weak self] controllerName, hasBattery in
                 self?.resolveTransportHint(controllerName: controllerName, hasBattery: hasBattery)
             }
@@ -104,6 +115,14 @@ public final class DualGamepadAdapter: ControllerInputServing, @unchecked Sendab
         gcSource.publishCurrentInventory()
     }
 
+    public func setNavigationForwardingEnabled(_ enabled: Bool) {
+        gcSource.setNavigationForwardingEnabled(enabled)
+    }
+
+    public func activeGCController(for id: ControllerID?) -> GCController? {
+        gcSource.controller(for: id)
+    }
+
     private func startHIDSource() {
         let signalYield: @Sendable (RawInputSignal) -> Void = { [signalContinuation] signal in
             signalContinuation.yield(signal)
@@ -143,8 +162,9 @@ public final class DualGamepadAdapter: ControllerInputServing, @unchecked Sendab
         guard active else { return }
 
         // Silent reconnect (D-08): never request or post OS notifications.
-        logger.info("macOS woke from sleep; flushing TriggerEngine state and re-arming controller inputs silently")
+        logger.info("macOS woke from sleep; flushing TriggerEngine and navigation state silently")
         signalContinuation.yield(.systemDidWake)
+        navigationContinuation.yield(.resetAllInputs)
         startHIDSource()
         gcSource.rescanConnectedControllers()
     }

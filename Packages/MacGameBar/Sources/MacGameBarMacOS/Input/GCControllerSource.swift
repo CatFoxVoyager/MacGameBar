@@ -18,9 +18,12 @@ public final class GCControllerSource: @unchecked Sendable {
 
     private var observerTokens: [NSObjectProtocol] = []
     private var controllerIDs: [ObjectIdentifier: ControllerID] = [:]
+    private var controllersByID: [ControllerID: GCController] = [:]
     private var onSignalHandler: (@Sendable (RawInputSignal) -> Void)?
     private var onInventoryChangeHandler: (@Sendable ([ControllerSnapshot]) -> Void)?
+    private var onNavigationSignalHandler: (@Sendable (NavigationInputSignal) -> Void)?
     private var transportHintProvider: TransportHintProvider?
+    private var isNavigationForwardingEnabled = false
     private var isStarted = false
 
     public init() {}
@@ -32,6 +35,7 @@ public final class GCControllerSource: @unchecked Sendable {
     public func start(
         onSignal: @escaping @Sendable (RawInputSignal) -> Void,
         onInventoryChange: @escaping @Sendable ([ControllerSnapshot]) -> Void,
+        onNavigationSignal: (@Sendable (NavigationInputSignal) -> Void)? = nil,
         transportHintProvider: TransportHintProvider? = nil
     ) {
         stop()
@@ -43,6 +47,7 @@ public final class GCControllerSource: @unchecked Sendable {
         lock.lock()
         onSignalHandler = onSignal
         onInventoryChangeHandler = onInventoryChange
+        onNavigationSignalHandler = onNavigationSignal
         self.transportHintProvider = transportHintProvider
         isStarted = true
         lock.unlock()
@@ -86,8 +91,11 @@ public final class GCControllerSource: @unchecked Sendable {
         observerTokens.removeAll()
         onSignalHandler = nil
         onInventoryChangeHandler = nil
+        onNavigationSignalHandler = nil
         transportHintProvider = nil
         controllerIDs.removeAll()
+        controllersByID.removeAll()
+        isNavigationForwardingEnabled = false
         let wasStarted = isStarted
         isStarted = false
         lock.unlock()
@@ -106,6 +114,31 @@ public final class GCControllerSource: @unchecked Sendable {
         }
     }
 
+    public func setNavigationForwardingEnabled(_ enabled: Bool) {
+        lock.lock()
+        let wasEnabled = isNavigationForwardingEnabled
+        isNavigationForwardingEnabled = enabled
+        let navigationHandler = onNavigationSignalHandler
+        lock.unlock()
+
+        if wasEnabled && !enabled {
+            navigationHandler?(.resetAllInputs)
+        }
+    }
+
+    public func controller(for id: ControllerID?) -> GCController? {
+        lock.lock()
+        let matched: GCController?
+        if let id, let exact = controllersByID[id] {
+            matched = exact
+        } else {
+            matched = controllersByID.values.first
+        }
+        lock.unlock()
+
+        return matched ?? GCController.controllers().first
+    }
+
     public func rescanConnectedControllers() {
         lock.lock()
         let active = isStarted
@@ -121,6 +154,8 @@ public final class GCControllerSource: @unchecked Sendable {
 
         lock.lock()
         controllerIDs = controllerIDs.filter { connectedObjectIDs.contains($0.key) }
+        let activeIDs = Set(controllerIDs.values)
+        controllersByID = controllersByID.filter { activeIDs.contains($0.key) }
         lock.unlock()
 
         for controller in connected {
@@ -184,13 +219,18 @@ public final class GCControllerSource: @unchecked Sendable {
         let objectID = ObjectIdentifier(controller)
         lock.lock()
         let removedID = controllerIDs.removeValue(forKey: objectID)
+        if let removedID {
+            controllersByID.removeValue(forKey: removedID)
+        }
         let signalHandler = onSignalHandler
+        let navigationHandler = isNavigationForwardingEnabled ? onNavigationSignalHandler : nil
         lock.unlock()
 
         let controllerID = removedID ?? ControllerID(rawValue: "gc:\(UInt(bitPattern: objectID))")
         let name = resolvedControllerName(for: controller)
         logger.info("Controller disconnected: \(name, privacy: .public)")
 
+        navigationHandler?(.resetAllInputs)
         signalHandler?(.controllerDisconnected(controllerID: controllerID))
         publishCurrentInventory()
     }
@@ -227,14 +267,47 @@ public final class GCControllerSource: @unchecked Sendable {
         gamepad.buttonMenu.pressedChangedHandler = { _, _, pressed in
             onSignal(.chordButtonChanged(controllerID: id, button: .menu, isPressed: pressed))
         }
-        gamepad.leftShoulder.pressedChangedHandler = { _, _, pressed in
+        gamepad.leftShoulder.pressedChangedHandler = { [weak self] _, _, pressed in
             onSignal(.chordButtonChanged(controllerID: id, button: .leftShoulder, isPressed: pressed))
+            if let navHandler = self?.activeNavigationHandler() {
+                navHandler(.buttonChanged(controllerID: id, button: .lb, isPressed: pressed))
+            }
         }
-        gamepad.rightShoulder.pressedChangedHandler = { _, _, pressed in
+        gamepad.rightShoulder.pressedChangedHandler = { [weak self] _, _, pressed in
             onSignal(.chordButtonChanged(controllerID: id, button: .rightShoulder, isPressed: pressed))
+            if let navHandler = self?.activeNavigationHandler() {
+                navHandler(.buttonChanged(controllerID: id, button: .rb, isPressed: pressed))
+            }
         }
         gamepad.leftThumbstickButton?.pressedChangedHandler = { _, _, pressed in
             onSignal(.chordButtonChanged(controllerID: id, button: .leftThumbstickButton, isPressed: pressed))
+        }
+
+        // Active-only navigation streaming (D-06, T-02-04): O(1) immediate return while overlay is hidden.
+        gamepad.dpad.valueChangedHandler = { [weak self] _, xValue, yValue in
+            guard let navHandler = self?.activeNavigationHandler() else { return }
+            let direction = Self.resolvedDPadDirection(x: xValue, y: yValue)
+            navHandler(.dpadChanged(controllerID: id, direction: direction))
+        }
+        gamepad.leftThumbstick.valueChangedHandler = { [weak self] _, xValue, yValue in
+            guard let navHandler = self?.activeNavigationHandler() else { return }
+            navHandler(.leftStickChanged(controllerID: id, x: Double(xValue), y: Double(yValue)))
+        }
+        gamepad.buttonA.pressedChangedHandler = { [weak self] _, _, pressed in
+            guard let navHandler = self?.activeNavigationHandler() else { return }
+            navHandler(.buttonChanged(controllerID: id, button: .a, isPressed: pressed))
+        }
+        gamepad.buttonB.pressedChangedHandler = { [weak self] _, _, pressed in
+            guard let navHandler = self?.activeNavigationHandler() else { return }
+            navHandler(.buttonChanged(controllerID: id, button: .b, isPressed: pressed))
+        }
+        gamepad.buttonX.pressedChangedHandler = { [weak self] _, _, pressed in
+            guard let navHandler = self?.activeNavigationHandler() else { return }
+            navHandler(.buttonChanged(controllerID: id, button: .x, isPressed: pressed))
+        }
+        gamepad.buttonY.pressedChangedHandler = { [weak self] _, _, pressed in
+            guard let navHandler = self?.activeNavigationHandler() else { return }
+            navHandler(.buttonChanged(controllerID: id, button: .y, isPressed: pressed))
         }
     }
 
@@ -246,6 +319,33 @@ public final class GCControllerSource: @unchecked Sendable {
         gamepad.leftShoulder.pressedChangedHandler = nil
         gamepad.rightShoulder.pressedChangedHandler = nil
         gamepad.leftThumbstickButton?.pressedChangedHandler = nil
+        gamepad.dpad.valueChangedHandler = nil
+        gamepad.leftThumbstick.valueChangedHandler = nil
+        gamepad.buttonA.pressedChangedHandler = nil
+        gamepad.buttonB.pressedChangedHandler = nil
+        gamepad.buttonX.pressedChangedHandler = nil
+        gamepad.buttonY.pressedChangedHandler = nil
+    }
+
+    private func activeNavigationHandler() -> (@Sendable (NavigationInputSignal) -> Void)? {
+        lock.lock()
+        let handler = isNavigationForwardingEnabled ? onNavigationSignalHandler : nil
+        lock.unlock()
+        return handler
+    }
+
+    private static func resolvedDPadDirection(x: Float, y: Float) -> NavigationDirection? {
+        let absX = abs(x)
+        let absY = abs(y)
+        let threshold: Float = 0.25
+        guard absX >= threshold || absY >= threshold else {
+            return nil
+        }
+
+        if absY >= absX {
+            return y > 0 ? .up : .down
+        }
+        return x > 0 ? .right : .left
     }
 
     private func stableControllerID(for controller: GCController) -> ControllerID {
@@ -254,11 +354,13 @@ public final class GCControllerSource: @unchecked Sendable {
         defer { lock.unlock() }
 
         if let existing = controllerIDs[objectID] {
+            controllersByID[existing] = controller
             return existing
         }
 
         let created = ControllerID(rawValue: "gc:\(UUID().uuidString.lowercased())")
         controllerIDs[objectID] = created
+        controllersByID[created] = controller
         return created
     }
 

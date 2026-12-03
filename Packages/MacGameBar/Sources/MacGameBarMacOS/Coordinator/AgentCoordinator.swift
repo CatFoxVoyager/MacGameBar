@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import GameController
 import Observation
 import OSLog
 import MacGameBarCore
@@ -7,11 +9,16 @@ private enum DefaultsKey {
     static let fallbackChordPreset = "com.macgamebar.settings.fallbackChordPreset"
     static let diagnosticSoundEnabled = "com.macgamebar.settings.diagnosticSoundEnabled"
     static let diagnosticBannerEnabled = "com.macgamebar.settings.diagnosticBannerEnabled"
+    static let uiAudioFeedbackEnabled = "com.macgamebar.settings.uiAudioFeedbackEnabled"
+    static let hapticFeedbackEnabled = "com.macgamebar.settings.hapticFeedbackEnabled"
+    static let elevatedOverlayLevel = "com.macgamebar.settings.elevatedOverlayLevel"
 }
 
 @MainActor
 @Observable
 public final class AgentCoordinator {
+    private static let pointerControllerID = ControllerID(rawValue: "pointer:ui")
+
     private let logger = Logger(
         subsystem: "com.macgamebar.MacGameBar",
         category: "AgentCoordinator"
@@ -20,13 +27,18 @@ public final class AgentCoordinator {
     private let permissionsChecker: any PermissionsChecking
     private let loginItemManager: any LoginItemManaging
     private let feedbackService: DiagnosticFeedbackService
+    private let overlayController: OverlayPanelController
+    private let uiFeedbackService: FeedbackService
     private let clock: any MonotonicClock
     private let userDefaults: UserDefaults
 
     private var triggerEngine: TriggerEngine
+    private var appStateMachine: AppStateMachine
     private var signalTask: Task<Void, Never>?
     private var controllersTask: Task<Void, Never>?
+    private var navigationTask: Task<Void, Never>?
     private var deadlineTask: Task<Void, Never>?
+    private var navigationDeadlineTask: Task<Void, Never>?
     private var pulseResetTask: Task<Void, Never>?
 
     public private(set) var connectedControllers: [ControllerSnapshot] = []
@@ -38,6 +50,16 @@ public final class AgentCoordinator {
     public private(set) var isPulsing: Bool = false
     public private(set) var isRunning: Bool = false
     public let isInstalledInApplications: Bool
+
+    public private(set) var overlayPresentation: OverlayPresentation = .hidden
+    public private(set) var activeModal: OverlayModal = .none
+    public private(set) var focusedNodeID: FocusNodeID?
+    public private(set) var activeGlyphPrompts: [XboxGlyphPrompt] = []
+    public private(set) var overlayStatusMessage: String?
+
+    public var isOverlayVisible: Bool {
+        overlayPresentation.isVisible
+    }
 
     public var menuBarIconState: MenuBarIconState {
         if isPulsing {
@@ -51,6 +73,8 @@ public final class AgentCoordinator {
         permissionsChecker: (any PermissionsChecking)? = nil,
         loginItemManager: (any LoginItemManaging)? = nil,
         feedbackService: DiagnosticFeedbackService? = nil,
+        overlayController: OverlayPanelController? = nil,
+        uiFeedbackService: FeedbackService? = nil,
         clock: (any MonotonicClock)? = nil,
         userDefaults: UserDefaults = .standard,
         bundlePath: String = Bundle.main.bundlePath,
@@ -60,12 +84,16 @@ public final class AgentCoordinator {
         let resolvedPermissionsChecker = permissionsChecker ?? PermissionsService()
         let resolvedLoginItemManager = loginItemManager ?? LoginItemService()
         let resolvedFeedbackService = feedbackService ?? DiagnosticFeedbackService()
+        let resolvedOverlayController = overlayController ?? OverlayPanelController()
+        let resolvedUIFeedbackService = uiFeedbackService ?? FeedbackService()
         let resolvedClock = clock ?? SystemMonotonicClock()
 
         self.inputService = resolvedInputService
         self.permissionsChecker = resolvedPermissionsChecker
         self.loginItemManager = resolvedLoginItemManager
         self.feedbackService = resolvedFeedbackService
+        self.overlayController = resolvedOverlayController
+        self.uiFeedbackService = resolvedUIFeedbackService
         self.clock = resolvedClock
         self.userDefaults = userDefaults
         self.isInstalledInApplications = ApplicationInstallLocation.isInstalledInApplications(
@@ -78,21 +106,35 @@ public final class AgentCoordinator {
         )
         let soundEnabled = userDefaults.bool(forKey: DefaultsKey.diagnosticSoundEnabled)
         let bannerEnabled = userDefaults.bool(forKey: DefaultsKey.diagnosticBannerEnabled)
+        let uiAudioEnabled = userDefaults.object(forKey: DefaultsKey.uiAudioFeedbackEnabled) as? Bool ?? true
+        let hapticsEnabled = userDefaults.object(forKey: DefaultsKey.hapticFeedbackEnabled) as? Bool ?? true
+        let elevatedOverlay = userDefaults.bool(forKey: DefaultsKey.elevatedOverlayLevel)
+
         self.settings = AgentSettings(
             fallbackChordPreset: persistedPreset,
             diagnosticSoundEnabled: soundEnabled,
-            diagnosticBannerEnabled: bannerEnabled
+            diagnosticBannerEnabled: bannerEnabled,
+            uiAudioFeedbackEnabled: uiAudioEnabled,
+            hapticFeedbackEnabled: hapticsEnabled,
+            elevatedOverlayLevel: elevatedOverlay
         )
         self.triggerEngine = TriggerEngine(fallbackChordPreset: persistedPreset)
+        self.appStateMachine = AppStateMachine()
+        resolvedOverlayController.setElevatedLevel(elevatedOverlay)
 
         self.permissionsStatus = resolvedPermissionsChecker.inputMonitoringStatus()
         self.loginItemStatus = resolvedLoginItemManager.currentStatus()
+        syncOverlayState()
     }
 
     public func start() {
         guard !isRunning else { return }
         isRunning = true
         refreshSystemStatuses()
+
+        overlayController.onRequestDismiss = { [weak self] in
+            self?.dismissOverlay()
+        }
 
         let controllersStream = inputService.controllersStream
         controllersTask = Task { [weak self] in
@@ -110,6 +152,14 @@ public final class AgentCoordinator {
             }
         }
 
+        let navigationStream = inputService.navigationStream
+        navigationTask = Task { [weak self] in
+            for await signal in navigationStream {
+                guard let self, !Task.isCancelled else { break }
+                self.handleNavigationSignal(signal)
+            }
+        }
+
         inputService.start()
         logger.info("AgentCoordinator started (inApplications=\(self.isInstalledInApplications, privacy: .public))")
     }
@@ -121,16 +171,164 @@ public final class AgentCoordinator {
         signalTask = nil
         controllersTask?.cancel()
         controllersTask = nil
+        navigationTask?.cancel()
+        navigationTask = nil
         deadlineTask?.cancel()
         deadlineTask = nil
+        navigationDeadlineTask?.cancel()
+        navigationDeadlineTask = nil
         pulseResetTask?.cancel()
         pulseResetTask = nil
 
+        inputService.setNavigationForwardingEnabled(false)
+        _ = appStateMachine.dismissOverlay(at: clock.now)
+        syncOverlayState()
+
+        overlayController.hide()
+        uiFeedbackService.stop()
         feedbackService.dismissBanner()
         inputService.stop()
         isPulsing = false
         isRunning = false
         logger.info("AgentCoordinator stopped")
+    }
+
+    public func configureOverlayContent(_ provider: @escaping @MainActor () -> NSView) {
+        overlayController.contentViewProvider = provider
+        overlayController.onRequestDismiss = { [weak self] in
+            self?.dismissOverlay()
+        }
+    }
+
+    public func registerFocusGraph(_ graph: FocusGraph, preservingFocus: Bool = true) {
+        appStateMachine.setRootGraph(graph, preservingFocus: preservingFocus)
+        syncOverlayState()
+    }
+
+    public func showOverlay(_ presentation: OverlayPresentation = .compactBar) {
+        let effects = appStateMachine.showOverlay(presentation, at: clock.now)
+        processAppEffects(effects)
+    }
+
+    public func dismissOverlay() {
+        let effects = appStateMachine.dismissOverlay(at: clock.now)
+        processAppEffects(effects)
+    }
+
+    public func toggleOverlay() {
+        if overlayPresentation.isVisible {
+            dismissOverlay()
+        } else {
+            showOverlay(.compactBar)
+        }
+    }
+
+    public func focusNode(_ id: FocusNodeID) {
+        switch appStateMachine.modal {
+        case .confirmation(let modalState):
+            if id == modalState.confirmNodeID, appStateMachine.focusedNodeID != modalState.confirmNodeID {
+                let effectiveTime = pointerInteractionTimestamp()
+                let moveEffects = appStateMachine.handleNavigation(
+                    .dpadChanged(controllerID: Self.pointerControllerID, direction: .right),
+                    at: effectiveTime
+                )
+                let releaseEffects = appStateMachine.handleNavigation(
+                    .dpadChanged(controllerID: Self.pointerControllerID, direction: nil),
+                    at: effectiveTime
+                )
+                processAppEffects(moveEffects + releaseEffects)
+            } else if id == modalState.cancelNodeID, appStateMachine.focusedNodeID != modalState.cancelNodeID {
+                let effectiveTime = pointerInteractionTimestamp()
+                let moveEffects = appStateMachine.handleNavigation(
+                    .dpadChanged(controllerID: Self.pointerControllerID, direction: .left),
+                    at: effectiveTime
+                )
+                let releaseEffects = appStateMachine.handleNavigation(
+                    .dpadChanged(controllerID: Self.pointerControllerID, direction: nil),
+                    at: effectiveTime
+                )
+                processAppEffects(moveEffects + releaseEffects)
+            } else {
+                syncOverlayState()
+            }
+
+        case .none:
+            let currentGraph = appStateMachine.navigationEngine.graph
+            guard currentGraph.isNodeEnabled(id) else { return }
+            let updatedGraph = FocusGraph(
+                zones: currentGraph.zones,
+                initialFocusID: id,
+                defaultPrompts: currentGraph.defaultPrompts
+            )
+            appStateMachine.setRootGraph(updatedGraph, preservingFocus: false)
+            syncOverlayState()
+        }
+    }
+
+    public func activateNodeFromPointer(_ id: FocusNodeID) {
+        focusNode(id)
+        guard appStateMachine.focusedNodeID == id else { return }
+
+        let effectiveTime = pointerInteractionTimestamp()
+        let pressEffects = appStateMachine.handleNavigation(
+            .buttonChanged(controllerID: Self.pointerControllerID, button: .a, isPressed: true),
+            at: effectiveTime
+        )
+        let releaseEffects = appStateMachine.handleNavigation(
+            .buttonChanged(controllerID: Self.pointerControllerID, button: .a, isPressed: false),
+            at: effectiveTime
+        )
+        processAppEffects(pressEffects + releaseEffects)
+    }
+
+    public func presentConfirmationModal(_ modal: ConfirmationModalState) {
+        let effects = appStateMachine.presentConfirmationModal(modal, at: clock.now)
+        processAppEffects(effects)
+    }
+
+    public func confirmActiveModal() {
+        guard case .confirmation(let modalState) = appStateMachine.modal else {
+            return
+        }
+
+        let effectiveTime = pointerInteractionTimestamp()
+        if appStateMachine.focusedNodeID != modalState.confirmNodeID {
+            _ = appStateMachine.handleNavigation(
+                .dpadChanged(controllerID: Self.pointerControllerID, direction: .right),
+                at: effectiveTime
+            )
+            _ = appStateMachine.handleNavigation(
+                .dpadChanged(controllerID: Self.pointerControllerID, direction: nil),
+                at: effectiveTime
+            )
+        }
+
+        let pressEffects = appStateMachine.handleNavigation(
+            .buttonChanged(controllerID: Self.pointerControllerID, button: .a, isPressed: true),
+            at: effectiveTime
+        )
+        let releaseEffects = appStateMachine.handleNavigation(
+            .buttonChanged(controllerID: Self.pointerControllerID, button: .a, isPressed: false),
+            at: effectiveTime
+        )
+        processAppEffects(pressEffects + releaseEffects)
+    }
+
+    public func cancelActiveModal() {
+        guard case .confirmation = appStateMachine.modal else {
+            return
+        }
+
+        let effectiveTime = pointerInteractionTimestamp()
+        let pressEffects = appStateMachine.handleNavigation(
+            .buttonChanged(controllerID: Self.pointerControllerID, button: .b, isPressed: true),
+            at: effectiveTime
+        )
+        let releaseEffects = appStateMachine.handleNavigation(
+            .buttonChanged(controllerID: Self.pointerControllerID, button: .b, isPressed: false),
+            at: effectiveTime
+        )
+        processAppEffects(pressEffects + releaseEffects)
     }
 
     public func refreshSystemStatuses() {
@@ -172,6 +370,22 @@ public final class AgentCoordinator {
         if !enabled {
             feedbackService.dismissBanner()
         }
+    }
+
+    public func setUIAudioFeedbackEnabled(_ enabled: Bool) {
+        settings.uiAudioFeedbackEnabled = enabled
+        userDefaults.set(enabled, forKey: DefaultsKey.uiAudioFeedbackEnabled)
+    }
+
+    public func setHapticFeedbackEnabled(_ enabled: Bool) {
+        settings.hapticFeedbackEnabled = enabled
+        userDefaults.set(enabled, forKey: DefaultsKey.hapticFeedbackEnabled)
+    }
+
+    public func setElevatedOverlayLevel(_ enabled: Bool) {
+        settings.elevatedOverlayLevel = enabled
+        userDefaults.set(enabled, forKey: DefaultsKey.elevatedOverlayLevel)
+        overlayController.setElevatedLevel(enabled)
     }
 
     public func clearTriggerLog() {
@@ -226,6 +440,14 @@ public final class AgentCoordinator {
     }
 
     private func handleRawSignal(_ signal: RawInputSignal) {
+        switch signal {
+        case .systemDidWake, .controllerDisconnected:
+            let stateEffects = appStateMachine.handleSystemWakeOrDisconnect(at: clock.now)
+            processAppEffects(stateEffects)
+        case .guideButtonChanged, .chordButtonChanged:
+            break
+        }
+
         let outputs = triggerEngine.handle(
             signal,
             at: clock.now,
@@ -237,12 +459,31 @@ public final class AgentCoordinator {
         processEngineOutputs(outputs)
     }
 
+    private func handleNavigationSignal(_ signal: NavigationInputSignal) {
+        switch signal {
+        case .dpadChanged(let controllerID, _),
+             .leftStickChanged(let controllerID, _, _),
+             .buttonChanged(let controllerID, _, _):
+            if activeControllerID != controllerID {
+                activeControllerID = controllerID
+                applyActiveMarkerToConnectedControllers()
+            }
+        case .resetAllInputs:
+            break
+        }
+
+        let effects = appStateMachine.handleNavigation(signal, at: clock.now)
+        processAppEffects(effects)
+    }
+
     private func processEngineOutputs(_ outputs: [TriggerEngineOutput]) {
         for output in outputs {
             switch output {
             case .trigger(let event):
                 let attributed = attributeTriggerEvent(event)
                 recordDiagnosticTrigger(attributed)
+                let appEffects = appStateMachine.handleTrigger(attributed, at: clock.now)
+                processAppEffects(appEffects)
 
             case .scheduleTimer(let deadline):
                 scheduleDeadlineTask(for: deadline)
@@ -252,6 +493,123 @@ public final class AgentCoordinator {
                 deadlineTask = nil
             }
         }
+    }
+
+    private func processAppEffects(_ effects: [AppEffect]) {
+        syncOverlayState()
+
+        for effect in effects {
+            switch effect {
+            case .presentOverlay(let presentation):
+                overlayController.show(presentation: presentation)
+
+            case .dismissOverlay:
+                overlayController.hide()
+
+            case .setNavigationForwarding(let enabled):
+                inputService.setNavigationForwardingEnabled(enabled)
+
+            case .playFeedback(let cue):
+                uiFeedbackService.play(
+                    cue,
+                    audioEnabled: settings.uiAudioFeedbackEnabled,
+                    hapticsEnabled: settings.hapticFeedbackEnabled,
+                    controller: resolvedActiveGCController()
+                )
+
+            case .scheduleTimer(let deadline):
+                scheduleNavigationDeadlineTask(for: deadline)
+
+            case .cancelTimers:
+                navigationDeadlineTask?.cancel()
+                navigationDeadlineTask = nil
+
+            case .activateNode(let nodeID, let button):
+                handleActivatedNode(nodeID, button: button)
+
+            case .confirmModal(let modalID, let sourceNodeID):
+                handleConfirmedModal(modalID: modalID, sourceNodeID: sourceNodeID)
+
+            case .cancelModal(let modalID):
+                overlayStatusMessage = "Cancelled"
+                logger.debug("Confirmation modal '\(modalID, privacy: .public)' cancelled")
+            }
+        }
+
+        syncOverlayState()
+    }
+
+    private func handleActivatedNode(_ nodeID: FocusNodeID, button: NavigationButton) {
+        if nodeID.rawValue == "action.close" {
+            dismissOverlay()
+            return
+        }
+
+        if nodeID.rawValue == "action.test-modal" {
+            presentConfirmationModal(
+                ConfirmationModalState(
+                    id: "overlay.test-modal",
+                    title: "Confirm Controller Action",
+                    message: "Focus stays trapped inside this modal. Choose Cancel or Confirm with the controller.",
+                    confirmLabel: "Confirm",
+                    cancelLabel: "Cancel",
+                    isDestructive: false,
+                    sourceNodeID: nodeID
+                )
+            )
+            return
+        }
+
+        let nodeTitle = appStateMachine.navigationEngine.activeGraph.node(for: nodeID)?.title ?? nodeID.rawValue
+        if button == .x {
+            presentConfirmationModal(
+                ConfirmationModalState(
+                    id: "action.secondary.\(nodeID.rawValue)",
+                    title: "Confirm Action for \(nodeTitle)",
+                    message: "Confirm to trigger secondary action for \(nodeTitle), or press B to return focus.",
+                    confirmLabel: "Confirm",
+                    cancelLabel: "Cancel",
+                    isDestructive: nodeID.rawValue.contains("session") || nodeID.rawValue.contains("quit"),
+                    sourceNodeID: nodeID
+                )
+            )
+            return
+        }
+
+        overlayStatusMessage = "\(nodeTitle) ready — integration arrives in upcoming phases"
+        logger.info("Activated overlay node '\(nodeID.rawValue, privacy: .public)' via button '\(button.rawValue, privacy: .public)'")
+    }
+
+    private func handleConfirmedModal(modalID: String, sourceNodeID: FocusNodeID?) {
+        if let sourceNodeID,
+           let nodeTitle = appStateMachine.navigationEngine.activeGraph.node(for: sourceNodeID)?.title {
+            overlayStatusMessage = "Confirmed: \(nodeTitle)"
+        } else {
+            overlayStatusMessage = "Confirmed action"
+        }
+        logger.info("Confirmed modal '\(modalID, privacy: .public)'")
+    }
+
+    private func syncOverlayState() {
+        overlayPresentation = appStateMachine.presentation
+        activeModal = appStateMachine.modal
+        focusedNodeID = appStateMachine.focusedNodeID
+        activeGlyphPrompts = appStateMachine.activeGlyphPrompts
+    }
+
+    private func pointerInteractionTimestamp() -> TimeInterval {
+        let now = clock.now
+        if let drainUntil = appStateMachine.drainUntil, drainUntil >= now {
+            return drainUntil + 0.001
+        }
+        return now
+    }
+
+    private func resolvedActiveGCController() -> GCController? {
+        if let dualAdapter = inputService as? DualGamepadAdapter {
+            return dualAdapter.activeGCController(for: activeControllerID)
+        }
+        return nil
     }
 
     private func scheduleDeadlineTask(for deadline: TimeInterval) {
@@ -277,6 +635,26 @@ public final class AgentCoordinator {
                 }
             )
             self.processEngineOutputs(tickOutputs)
+        }
+    }
+
+    private func scheduleNavigationDeadlineTask(for deadline: TimeInterval) {
+        navigationDeadlineTask?.cancel()
+        navigationDeadlineTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let remaining = deadline - self.clock.now
+                if remaining <= 0 {
+                    break
+                }
+                let sleepNanoseconds = UInt64((remaining * 1_000_000_000.0).rounded(.up))
+                try? await Task.sleep(nanoseconds: max(1_000_000, sleepNanoseconds))
+            }
+
+            guard let self, !Task.isCancelled else { return }
+            self.navigationDeadlineTask = nil
+            let tickEffects = self.appStateMachine.tick(at: self.clock.now)
+            self.processAppEffects(tickEffects)
         }
     }
 
