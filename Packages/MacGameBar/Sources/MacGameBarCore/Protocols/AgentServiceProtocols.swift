@@ -31,6 +31,29 @@ public protocol PermissionsChecking: Sendable {
     func requestInputMonitoringAccess() -> Bool
     func openInputMonitoringSettings()
     func openGameControllerSettings()
+    func accessibilityStatus() -> AccessibilityStatus
+    func requestAccessibilityAccess() -> Bool
+    func openAccessibilitySettings()
+    func openApplicationsFolder()
+}
+
+public extension PermissionsChecking {
+    func accessibilityStatus() -> AccessibilityStatus {
+        .notGranted
+    }
+
+    func requestAccessibilityAccess() -> Bool {
+        false
+    }
+
+    func openAccessibilitySettings() {}
+
+    func openApplicationsFolder() {}
+}
+
+public protocol UpdateChecking: Sendable {
+    var capability: UpdateCheckCapability { get }
+    func checkForUpdates()
 }
 
 public enum LoginItemStatus: String, Equatable, Sendable {

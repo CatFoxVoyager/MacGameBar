@@ -45,6 +45,9 @@ public struct AgentSettings: Equatable, Sendable {
     public var elevatedOverlayLevel: Bool
     public var xboxBackendKind: XboxStreamingBackendKind
     public var showXboxGuideHint: Bool
+    public var hasCompletedOnboarding: Bool
+    public var macOSConflictAcknowledged: Bool
+    public var steamConflictAcknowledged: Bool
 
     public static let `default` = AgentSettings()
 
@@ -56,7 +59,10 @@ public struct AgentSettings: Equatable, Sendable {
         hapticFeedbackEnabled: Bool = true,
         elevatedOverlayLevel: Bool = false,
         xboxBackendKind: XboxStreamingBackendKind = .auto,
-        showXboxGuideHint: Bool = true
+        showXboxGuideHint: Bool = true,
+        hasCompletedOnboarding: Bool = false,
+        macOSConflictAcknowledged: Bool = false,
+        steamConflictAcknowledged: Bool = false
     ) {
         self.fallbackChordPreset = fallbackChordPreset
         self.diagnosticSoundEnabled = diagnosticSoundEnabled
@@ -66,6 +72,9 @@ public struct AgentSettings: Equatable, Sendable {
         self.elevatedOverlayLevel = elevatedOverlayLevel
         self.xboxBackendKind = xboxBackendKind
         self.showXboxGuideHint = showXboxGuideHint
+        self.hasCompletedOnboarding = hasCompletedOnboarding
+        self.macOSConflictAcknowledged = macOSConflictAcknowledged
+        self.steamConflictAcknowledged = steamConflictAcknowledged
     }
 }
 
@@ -74,15 +83,10 @@ public enum ApplicationInstallLocation {
         bundlePath: String,
         homeDirectory: String
     ) -> Bool {
-        let normalizedBundlePath = URL(fileURLWithPath: bundlePath).standardizedFileURL.path
-        let systemApplicationsPrefix = "/Applications/"
-        let userApplicationsPrefix = URL(fileURLWithPath: homeDirectory)
-            .standardizedFileURL
-            .appendingPathComponent("Applications", isDirectory: true)
-            .path + "/"
-
-        return normalizedBundlePath.hasPrefix(systemApplicationsPrefix)
-            || normalizedBundlePath.hasPrefix(userApplicationsPrefix)
+        InstallLocationPolicy.evaluate(
+            bundlePath: bundlePath,
+            homeDirectory: homeDirectory
+        ).isInstalledInApplications
     }
 }
 
