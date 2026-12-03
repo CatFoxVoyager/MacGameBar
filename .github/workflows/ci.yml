@@ -2,7 +2,7 @@ name: CI (macOS Apple Silicon)
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
 
 jobs:
@@ -13,21 +13,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate Plists & Entitlements
-        run: plutil -lint App/Info.plist App/MacGameBar.entitlements
+      - name: Validate Plists, Entitlements, Scripts, Cask & YAML
+        run: |
+          set -euo pipefail
+          plutil -lint App/Info.plist App/MacGameBar.entitlements
+          chmod +x scripts/*.sh
+          bash -n scripts/setup-dev-cert.sh scripts/dev-run.sh scripts/tcc-reset.sh scripts/release-dmg.sh
+          ruby -c packaging/homebrew/macgamebar.rb
+          ruby -ryaml -e 'ARGV.each { |f| YAML.load_file(f) }; puts "YAML_OK"' \
+            project.yml .github/workflows/ci.yml .github/workflows/release.yml
 
       - name: Run Pure-Swift Core Unit Tests (Swift Testing)
         run: swift test --package-path Packages/MacGameBar
 
       - name: Verify SwiftPM CLT App Build & Assembly
         run: |
-          chmod +x scripts/*.sh
-          bash -n scripts/setup-dev-cert.sh scripts/dev-run.sh scripts/tcc-reset.sh
+          set -euo pipefail
           ./scripts/dev-run.sh --build-only --adhoc
           codesign --verify --verbose=2 dist/MacGameBar.app
 
       - name: Install XcodeGen & Build Xcode App Target (arm64)
         run: |
+          set -euo pipefail
           brew install xcodegen
           xcodegen generate
           xcodebuild \
@@ -42,6 +49,7 @@ jobs:
 
       - name: Package Unsigned App Artifact
         run: |
+          set -euo pipefail
           ditto -c -k --sequesterRsrc --keepParent \
             build/DerivedData/Build/Products/Debug/MacGameBar.app \
             build/MacGameBar-arm64.app.zip
