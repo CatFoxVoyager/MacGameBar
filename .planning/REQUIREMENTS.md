@@ -17,15 +17,15 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [x] **INPUT-01**: User can summon and dismiss MacGameBar from any screen or game by pressing the Xbox Guide button over Bluetooth 5.x (Consumer Page `0x0C`/`0x0223`) or USB-C
 - [x] **INPUT-02**: User can summon and dismiss MacGameBar with a configurable fallback gamepad chord (default `View + Menu`) even when macOS or Steam intercepts the Guide button
-- [ ] **INPUT-03**: User can navigate every MacGameBar screen, list, grid, and confirmation dialog exclusively with an Xbox controller (D-pad, Left Stick with radial deadzone + cardinal lock + key repeat, `A` confirm, `B` back/dismiss, `LB`/`RB` tabs, `X`/`Y` contextual actions)
-- [ ] **INPUT-04**: User does not send ghost inputs to an underlying game or stream while navigating MacGameBar (activating auxiliary panel isolation plus ~120ms input drain guard on open/close)
+- [x] **INPUT-03**: User can navigate every MacGameBar screen, list, grid, and confirmation dialog exclusively with an Xbox controller (D-pad, Left Stick with radial deadzone + cardinal lock + key repeat, `A` confirm, `B` back/dismiss, `LB`/`RB` tabs, `X`/`Y` contextual actions)
+- [x] **INPUT-04**: User does not send ghost inputs to an underlying game or stream while navigating MacGameBar (activating auxiliary panel isolation plus ~120ms input drain guard on open/close)
 
 ### Overlay & Full-Screen Hub (`UI`)
 
 - [ ] **UI-01**: User can summon a floating translucent Game Bar overlay above the desktop, native macOS Full-Screen Spaces, and borderless games without triggering a macOS Space switch or degrading Metal scanout when dismissed
 - [ ] **UI-02**: User can view controller connection/battery status, current clock, active session strip, a unified "Continue Playing" row (merging recent Steam and Xbox Play sessions), and quick Xbox Play & Steam shortcuts in the compact overlay
 - [ ] **UI-03**: User can toggle (`Y`) between the compact floating Game Bar and an expandable 10-foot Full-Screen Library Hub (TV-readable cover-art grid) and collapse/dismiss cleanly with `B`
-- [ ] **UI-04**: User sees persistent context-sensitive Xbox button glyph prompts (`[A] Launch`, `[B] Close`, `[X] Quit`, `[Y] Expand Hub`) and optional subtle audio/haptic focus feedback throughout the UI
+- [x] **UI-04**: User sees persistent context-sensitive Xbox button glyph prompts (`[A] Launch`, `[B] Close`, `[X] Quit`, `[Y] Expand Hub`) and optional subtle audio/haptic focus feedback throughout the UI
 
 ### Xbox Play — Cloud Gaming & Remote Play (`XBOX`)
 
@@ -96,12 +96,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AGENT-03 | Phase 1 | Complete |
 | INPUT-01 | Phase 1 | Complete |
 | INPUT-02 | Phase 1 | Complete |
-| INPUT-03 | Phase 2 | Pending |
-| INPUT-04 | Phase 2 | Pending |
+| INPUT-03 | Phase 2 | Complete |
+| INPUT-04 | Phase 2 | Complete |
 | UI-01 | Phase 2 | Pending |
 | UI-02 | Phase 5 | Pending |
 | UI-03 | Phase 5 | Pending |
-| UI-04 | Phase 2 | Pending |
+| UI-04 | Phase 2 | Complete |
 | XBOX-01 | Phase 4 | Pending |
 | XBOX-02 | Phase 4 | Pending |
 | XBOX-03 | Phase 4 | Pending |
