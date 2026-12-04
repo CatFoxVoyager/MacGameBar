@@ -16,6 +16,8 @@ APP_PATH=""
 ADHOC=false
 LOCAL_SIGN=false
 LOCAL_SIGN_IDENTITY="${MACGAMEBAR_LOCAL_SIGN_IDENTITY:-MacGameBar Local Dev}"
+LOCAL_SIGN_DIR="${MACGAMEBAR_LOCAL_SIGN_DIR:-$HOME/.config/macgamebar/local-dev-signing}"
+LOCAL_SIGN_KEYCHAIN=""
 SIGN_IDENTITY="${MACGAMEBAR_DEVELOPER_ID:-}"
 SKIP_NOTARIZE=false
 NOTARY_PROFILE="${MACGAMEBAR_NOTARY_PROFILE:-}"
@@ -157,10 +159,23 @@ if [[ ! "$GITHUB_REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
 fi
 
 if [[ "$LOCAL_SIGN" == "true" ]]; then
-    if security find-identity -v -p codesigning 2>/dev/null | grep -Fq "\"${LOCAL_SIGN_IDENTITY}\""; then
+    DEDICATED_KC="${LOCAL_SIGN_DIR}/MacGameBarLocalDev.keychain-db"
+    DEDICATED_PASS_FILE="${LOCAL_SIGN_DIR}/keychain.pass"
+    if [[ -f "$DEDICATED_KC" && -r "$DEDICATED_PASS_FILE" ]]; then
+        security unlock-keychain -p "$(cat "$DEDICATED_PASS_FILE")" "$DEDICATED_KC"
+        if security find-identity -p codesigning "$DEDICATED_KC" 2>/dev/null | grep -Fq "\"${LOCAL_SIGN_IDENTITY}\""; then
+            SIGN_IDENTITY="$LOCAL_SIGN_IDENTITY"
+            LOCAL_SIGN_KEYCHAIN="$DEDICATED_KC"
+            echo "Detected dedicated local signing keychain identity '${SIGN_IDENTITY}' (preserves macOS TCC permissions across rebuilds)."
+        fi
+    fi
+
+    if [[ -z "$SIGN_IDENTITY" ]] && security find-identity -p codesigning 2>/dev/null | grep -Fq "\"${LOCAL_SIGN_IDENTITY}\""; then
         SIGN_IDENTITY="$LOCAL_SIGN_IDENTITY"
         echo "Detected local Keychain signing identity '${SIGN_IDENTITY}' (preserves macOS TCC permissions across rebuilds)."
-    else
+    fi
+
+    if [[ -z "$SIGN_IDENTITY" ]]; then
         echo "WARNING: Local Keychain identity '${LOCAL_SIGN_IDENTITY}' not found; falling back to ad-hoc (-) signature." >&2
         echo "TIP: Create a Code Signing certificate named '${LOCAL_SIGN_IDENTITY}' in Keychain Access to keep TCC permissions across updates." >&2
         ADHOC=true
@@ -235,17 +250,14 @@ if [[ "$ADHOC" == "true" ]]; then
     fi
 elif [[ "$LOCAL_SIGN" == "true" ]]; then
     echo "Signing MacGameBar.app with stable local certificate '${SIGN_IDENTITY}'..."
+    CODESIGN_ARGS=(--force --options runtime --entitlements "$ENTITLEMENTS" --sign "$SIGN_IDENTITY")
     if [[ -d "$APP_BUNDLE/Contents/Frameworks" ]]; then
-        codesign --force --deep --options runtime \
-            --entitlements "$ENTITLEMENTS" \
-            --sign "$SIGN_IDENTITY" \
-            "$APP_BUNDLE"
-    else
-        codesign --force --options runtime \
-            --entitlements "$ENTITLEMENTS" \
-            --sign "$SIGN_IDENTITY" \
-            "$APP_BUNDLE"
+        CODESIGN_ARGS=(--force --deep --options runtime --entitlements "$ENTITLEMENTS" --sign "$SIGN_IDENTITY")
     fi
+    if [[ -n "$LOCAL_SIGN_KEYCHAIN" ]]; then
+        CODESIGN_ARGS+=(--keychain "$LOCAL_SIGN_KEYCHAIN")
+    fi
+    codesign "${CODESIGN_ARGS[@]}" "$APP_BUNDLE"
 else
     echo "Signing MacGameBar.app with Developer ID identity '${SIGN_IDENTITY}'..."
     codesign --force --deep --options runtime --timestamp \
