@@ -24,7 +24,9 @@ When running MacGameBar on a Mac mini connected to a living-room TV (viewed from
 - **True 10-foot legibility (`~1.35×` scale):** No text smaller than `15–16 pt` in TV Mode, larger hit/focus tiles, generous TV overscan safe margins (`56 pt`), and fewer/larger cover cards (`4` columns in `FullScreenHubView` at `~224×312 pt`, larger cards in `CompactOverlayView`).
 - **Controller-first in-overlay `Settings` tab:** Add a `.settings` tab to `FullScreenHubView` (accessible via `LB`/`RB` or a quick gear tile) so users can control:
   - **TV Mode** (On / Off)
-  - **macOS Volume** (`-5%`, `Mute`, `+5%` via native CoreAudio — zero third-party deps)
+  - **macOS Audio Controls** via native CoreAudio (zero third-party deps):
+    - **Output Device Switcher** (cycle default macOS audio output — e.g., HDMI TV, Bluetooth headset/AirPods, USB DAC, Mac mini speakers — with one `A` press)
+    - **Volume & Mute** (`-5%`, `Mute`, `+5%` on the active output device)
   - **Default Overlay Mode** (`Ultra-Compact Bar` / `Compact Dashboard`)
   - **Xbox Streaming Backend** (`Built-in WebKit`, `Auto`, `Chromium App Mode`, `Greenlight`)
   - **Audio & Haptic Cues** (`UI Focus Sound`, `Controller Haptics`)
@@ -79,14 +81,15 @@ When running MacGameBar on a Mac mini connected to a living-room TV (viewed from
 ```
 [LB]  Continue Playing (8)   Steam (6)   Xbox Play (2)   Active (1)  [ ⚙ Settings ]  [RB]
 
-  DISPLAY & TV MODE                          AUDIO & SYSTEM
+  DISPLAY & TV MODE                          AUDIO & OUTPUT
   +-----------------------------------+      +-----------------------------------+
-  | [TV Mode]                   [ON]  |      | [Volume -]   70%   [Mute] [Vol +] |
-  | 10-foot UI scale for large TVs    |      | macOS default output device       |
+  | [TV Mode]                   [ON]  |      | [Audio Output]     HDMI TV (4K)   |
+  | 10-foot UI scale for large TVs    |      | Press A to switch output device   |
   +-----------------------------------+      +-----------------------------------+
-  | [Default Overlay]  Ultra-Compact  |      | [UI Focus Sound]             [ON] |
-  | Press A to cycle style            |      | [Controller Haptics]         [ON] |
-  +-----------------------------------+      +-----------------------------------+
+  | [Default Overlay]  Ultra-Compact  |      | [Volume -]   70%   [Mute] [Vol +] |
+  | Press A to cycle style            |      | [UI Focus Sound]             [ON] |
+  +-----------------------------------+      | [Controller Haptics]         [ON] |
+                                             +-----------------------------------+
 
   XBOX & STEAM                               APP ACTIONS
   +-----------------------------------+      +-----------------------------------+
@@ -104,9 +107,9 @@ When running MacGameBar on a Mac mini connected to a living-room TV (viewed from
 - **`MacGameBarCore` (Foundation-only):**
   - Add `tvModeEnabled: Bool = false` to `AgentSettings` (persisted under `com.macgamebar.settings.tvModeEnabled`).
   - Add `.settings` case to `HubFilterTab` (`displayName: "Settings"`, `symbolName: "gearshape.fill"`).
-  - Add `SystemAudioState` (`volumePercent: Int`, `isMuted: Bool`, `isAvailable: Bool`) and `SystemAudioControlling` protocol (`currentState()`, `setVolumePercent(_:)`, `adjustVolume(by:)`, `toggleMute()`).
+  - Add `AudioOutputDevice` (`id: UInt32`, `name: String`, `isDefault: Bool`), `SystemAudioState` (`volumePercent: Int`, `isMuted: Bool`, `isVolumeAvailable: Bool`, `outputDevices: [AudioOutputDevice]`, `activeOutputDeviceName: String?`), and `SystemAudioControlling` protocol (`currentState()`, `setVolumePercent(_:)`, `adjustVolume(by:)`, `toggleMute()`, `selectOutputDevice(id:)`, `cycleOutputDevice()`).
 - **`MacGameBarMacOS`:**
-  - Add `SystemAudioService` using Apple's built-in `CoreAudio` (`AudioObjectGetPropertyData` / `AudioObjectSetPropertyData` on `kAudioHardwarePropertyDefaultOutputDevice` + `kAudioHardwareServiceDeviceProperty_VirtualMainVolume` / `kAudioDevicePropertyMute`), degrading gracefully if the current output device (e.g., some HDMI TVs with CEC-only audio) does not expose software volume control (`isAvailable = false`).
+  - Add `SystemAudioService` using Apple's built-in `CoreAudio` (`kAudioHardwarePropertyDevices` filtered to output streams, `kAudioHardwarePropertyDefaultOutputDevice` get/set, `kAudioHardwareServiceDeviceProperty_VirtualMainVolume`, `kAudioDevicePropertyMute`), degrading gracefully if the current output device (e.g., some HDMI TVs with CEC-only audio) does not expose software volume control (`isVolumeAvailable = false`).
   - Update `OverlayPanelController` with `setTVModeEnabled(_:)` adjusting frame targets and overscan margins cleanly, animating live when toggled while visible!
   - Wire `AgentCoordinator` actions for TV Mode, volume/mute, cycling `defaultOverlayStyle` / `xboxBackendKind`, and `requestQuitMacGameBar()` (through the existing Cancel-default confirmation modal).
 - **`MacGameBarUI`:**
