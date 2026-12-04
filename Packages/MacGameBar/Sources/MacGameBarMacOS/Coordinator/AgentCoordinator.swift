@@ -803,7 +803,7 @@ public final class AgentCoordinator {
                 let probeResult = await diagnostics.probeLocalNetwork(forLaunch: true)
                 guard !Task.isCancelled, self.launchGeneration == generation else { return }
 
-                if case .localNetworkPermissionDenied = probeResult {
+                if case .localNetworkDenied = probeResult {
                     self.launchGeneration &+= 1
                     self.launchTask = nil
                     self.launchProgress = .idle
