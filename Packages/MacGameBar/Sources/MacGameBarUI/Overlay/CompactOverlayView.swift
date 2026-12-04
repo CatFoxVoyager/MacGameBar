@@ -222,7 +222,10 @@ public struct CompactOverlayView: View {
                         .padding(.bottom, DesignTokens.spaceS)
                 }
 
-                XboxGlyphPromptBar(prompts: coordinator.activeGlyphPrompts)
+                XboxGlyphPromptBar(
+                    prompts: coordinator.activeGlyphPrompts,
+                    isTVMode: coordinator.settings.tvModeEnabled
+                )
             }
 
             if case .launching(let targetTitle, let detailMessage, let isColdStart) = coordinator.launchProgress {
@@ -404,23 +407,27 @@ public struct CompactOverlayView: View {
         return NodeID.steamEmptyRescan
     }
 
+    private var metrics: DesignMetrics {
+        DesignMetrics(isTVMode: coordinator.settings.tvModeEnabled)
+    }
+
     private var headerBar: some View {
         let activeCount = coordinator.activeSessions.count
 
         return HStack(spacing: DesignTokens.spaceM) {
             HStack(spacing: DesignTokens.space12) {
-                MacGameBarLogoView(size: 32)
+                MacGameBarLogoView(size: metrics.logoSizeCompact)
 
                 Text("MacGameBar")
-                    .font(DesignTokens.titleFont)
+                    .font(metrics.titleFont)
                     .foregroundStyle(DesignTokens.textPrimary)
 
                 Text("·")
-                    .font(DesignTokens.headingFont)
+                    .font(metrics.headingFont)
                     .foregroundStyle(DesignTokens.textTertiary)
 
-                Text(modeIndicatorLabel)
-                    .font(DesignTokens.bodyFont)
+                Text(coordinator.settings.tvModeEnabled ? "TV Dashboard" : modeIndicatorLabel)
+                    .font(metrics.bodyFont)
                     .foregroundStyle(DesignTokens.textSecondary)
 
                 if activeCount > 0 {
@@ -683,8 +690,9 @@ public struct CompactOverlayView: View {
 
     private func launcherCardView(_ card: LauncherCardModel) -> some View {
         let isFocused = isNodeFocused(card.id)
-        let cardHeight: CGFloat = card.isPrimary ? 84 : 64
-        let iconSize: CGFloat = card.isPrimary ? 44 : 36
+        let isTV = coordinator.settings.tvModeEnabled
+        let cardHeight: CGFloat = card.isPrimary ? (isTV ? 98 : 84) : (isTV ? 74 : 64)
+        let iconSize: CGFloat = card.isPrimary ? (isTV ? 50 : 44) : (isTV ? 42 : 36)
 
         return Button {
             coordinator.activateNodeFromPointer(card.id)
@@ -695,21 +703,21 @@ public struct CompactOverlayView: View {
                         .fill(card.tint.opacity(card.isPrimary ? 0.18 : 0.12))
                         .frame(width: iconSize, height: iconSize)
                     Image(systemName: card.symbolName)
-                        .font(.system(size: card.isPrimary ? 20 : 16, weight: .semibold))
+                        .font(.system(size: card.isPrimary ? (isTV ? 24 : 20) : (isTV ? 19 : 16), weight: .semibold))
                         .foregroundStyle(card.tint)
                 }
 
                 VStack(alignment: .leading, spacing: DesignTokens.spaceXS) {
                     HStack(spacing: DesignTokens.spaceS) {
                         Text(card.title)
-                            .font(card.isPrimary ? DesignTokens.headingFont : DesignTokens.subheadingFont)
+                            .font(card.isPrimary ? metrics.headingFont : metrics.subheadingFont)
                             .foregroundStyle(DesignTokens.textPrimary)
                             .lineLimit(1)
 
                         Spacer(minLength: DesignTokens.spaceXS)
 
                         Text(card.badge)
-                            .font(DesignTokens.microFont)
+                            .font(metrics.microFont)
                             .foregroundStyle(card.isPrimary ? DesignTokens.accentBright : DesignTokens.textSecondary)
                             .padding(.horizontal, DesignTokens.spaceS)
                             .padding(.vertical, 2)
@@ -720,7 +728,7 @@ public struct CompactOverlayView: View {
                     }
 
                     Text(card.subtitle)
-                        .font(DesignTokens.captionFont)
+                        .font(metrics.captionFont)
                         .foregroundStyle(DesignTokens.textSecondary)
                         .lineLimit(1)
                 }
@@ -753,7 +761,8 @@ public struct CompactOverlayView: View {
         .couchFocusRing(
             isFocused: isFocused,
             cornerRadius: DesignTokens.radiusL,
-            accentColor: DesignTokens.accent
+            accentColor: DesignTokens.accent,
+            isTVMode: isTV
         )
     }
 
@@ -842,7 +851,10 @@ public struct CompactOverlayView: View {
                                     game: item,
                                     artworkCache: coordinator.artworkCache,
                                     isFocused: isNodeFocused(nodeID),
+                                    cardWidth: metrics.compactCardWidth,
+                                    cardHeight: metrics.compactCardHeight,
                                     subtitleBadge: subtitleBadge(for: item),
+                                    isTVMode: coordinator.settings.tvModeEnabled,
                                     onActivate: {
                                         coordinator.activateNodeFromPointer(nodeID)
                                     }

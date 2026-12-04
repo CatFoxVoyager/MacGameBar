@@ -117,6 +117,12 @@ public struct SettingsView: View {
             }
 
             Section("Overlay & Feedback") {
+                Toggle("TV Mode (10-Foot Large Screen UI)", isOn: tvModeBinding)
+
+                Text("Enlarges typography, cover-art cards, and overlay controls for comfortable reading from 2–3 meters on a TV.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
                 Picker("Default Overlay Mode", selection: defaultOverlayStyleBinding) {
                     ForEach(DefaultOverlayStyle.allCases) { style in
                         Text(LocalizedStringKey(style.displayName)).tag(style)
@@ -362,6 +368,13 @@ public struct SettingsView: View {
         Binding(
             get: { coordinator.settings.diagnosticBannerEnabled },
             set: { coordinator.setDiagnosticBannerEnabled($0) }
+        )
+    }
+
+    private var tvModeBinding: Binding<Bool> {
+        Binding(
+            get: { coordinator.settings.tvModeEnabled },
+            set: { coordinator.setTVModeEnabled($0) }
         )
     }
 

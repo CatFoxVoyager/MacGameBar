@@ -49,6 +49,7 @@ public struct AgentSettings: Equatable, Sendable {
     public var macOSConflictAcknowledged: Bool
     public var steamConflictAcknowledged: Bool
     public var defaultOverlayStyle: DefaultOverlayStyle
+    public var tvModeEnabled: Bool
 
     public static let `default` = AgentSettings()
 
@@ -64,7 +65,8 @@ public struct AgentSettings: Equatable, Sendable {
         hasCompletedOnboarding: Bool = false,
         macOSConflictAcknowledged: Bool = false,
         steamConflictAcknowledged: Bool = false,
-        defaultOverlayStyle: DefaultOverlayStyle = .ultraCompactStrip
+        defaultOverlayStyle: DefaultOverlayStyle = .ultraCompactStrip,
+        tvModeEnabled: Bool = false
     ) {
         self.fallbackChordPreset = fallbackChordPreset
         self.diagnosticSoundEnabled = diagnosticSoundEnabled
@@ -78,6 +80,7 @@ public struct AgentSettings: Equatable, Sendable {
         self.macOSConflictAcknowledged = macOSConflictAcknowledged
         self.steamConflictAcknowledged = steamConflictAcknowledged
         self.defaultOverlayStyle = defaultOverlayStyle
+        self.tvModeEnabled = tvModeEnabled
     }
 }
 

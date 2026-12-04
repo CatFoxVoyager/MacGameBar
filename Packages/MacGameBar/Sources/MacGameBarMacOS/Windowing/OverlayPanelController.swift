@@ -7,10 +7,15 @@ import MacGameBarCore
 @MainActor
 public final class OverlayPanelController {
     private static let ultraCompactTargetSize = NSSize(width: 1060, height: 114)
+    private static let ultraCompactTVTargetSize = NSSize(width: 1280, height: 148)
     private static let ultraCompactTopMargin: CGFloat = 24
+    private static let ultraCompactTVTopMargin: CGFloat = 36
     private static let compactTargetSize = NSSize(width: 1020, height: 660)
+    private static let compactTVTargetSize = NSSize(width: 1260, height: 780)
     private static let compactOverscanMargin: CGFloat = 48
+    private static let compactTVOverscanMargin: CGFloat = 56
     private static let fullScreenOverscanMargin: CGFloat = 24
+    private static let fullScreenTVOverscanMargin: CGFloat = 36
     private static let presentationAnimationDuration: TimeInterval = 0.22
 
     private let logger = Logger(
@@ -25,6 +30,7 @@ public final class OverlayPanelController {
     private var previousFrontmostApp: NSRunningApplication?
     private var currentPresentation: OverlayPresentation = .hidden
     private var elevatedLevel: Bool = false
+    private var tvModeEnabled: Bool = false
     private var hasAttachedContentView: Bool = false
     private nonisolated(unsafe) var screenObserverToken: NSObjectProtocol?
     private nonisolated(unsafe) var wakeObserverToken: NSObjectProtocol?
@@ -162,6 +168,23 @@ public final class OverlayPanelController {
         panel?.setElevatedLevel(elevated)
     }
 
+    public func setTVModeEnabled(_ enabled: Bool, animated: Bool = true) {
+        guard tvModeEnabled != enabled else { return }
+        tvModeEnabled = enabled
+        guard currentPresentation.isVisible, let overlayPanel = panel else { return }
+
+        let target = targetFrame(for: currentPresentation, on: resolveActiveScreen())
+        if animated {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Self.presentationAnimationDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                overlayPanel.animator().setFrame(target, display: true)
+            }
+        } else {
+            overlayPanel.setFrame(target, display: true)
+        }
+    }
+
     public func stop() {
         if let token = screenObserverToken {
             NotificationCenter.default.removeObserver(token)
@@ -277,39 +300,45 @@ public final class OverlayPanelController {
             return .zero
 
         case .ultraCompactStrip:
+            let topMargin = tvModeEnabled ? Self.ultraCompactTVTopMargin : Self.ultraCompactTopMargin
+            let targetSize = tvModeEnabled ? Self.ultraCompactTVTargetSize : Self.ultraCompactTargetSize
+            let sideMargin = tvModeEnabled ? Self.compactTVOverscanMargin : Self.compactOverscanMargin
             let insetBounds = screen.visibleFrame.insetBy(
-                dx: Self.compactOverscanMargin,
-                dy: Self.ultraCompactTopMargin
+                dx: sideMargin,
+                dy: topMargin
             )
             let safeBounds = (insetBounds.width > 0 && insetBounds.height > 0)
                 ? insetBounds
                 : screen.visibleFrame
 
-            let width = min(Self.ultraCompactTargetSize.width, max(1, safeBounds.width)).rounded()
-            let height = min(Self.ultraCompactTargetSize.height, max(1, safeBounds.height)).rounded()
+            let width = min(targetSize.width, max(1, safeBounds.width)).rounded()
+            let height = min(targetSize.height, max(1, safeBounds.height)).rounded()
             let originX = (safeBounds.midX - (width / 2.0)).rounded()
             let originY = (safeBounds.maxY - height).rounded()
             return NSRect(x: originX, y: originY, width: width, height: height)
 
         case .compactBar:
+            let overscan = tvModeEnabled ? Self.compactTVOverscanMargin : Self.compactOverscanMargin
+            let targetSize = tvModeEnabled ? Self.compactTVTargetSize : Self.compactTargetSize
             let insetBounds = screen.visibleFrame.insetBy(
-                dx: Self.compactOverscanMargin,
-                dy: Self.compactOverscanMargin
+                dx: overscan,
+                dy: overscan
             )
             let safeBounds = (insetBounds.width > 0 && insetBounds.height > 0)
                 ? insetBounds
                 : screen.visibleFrame
 
-            let width = min(Self.compactTargetSize.width, max(1, safeBounds.width)).rounded()
-            let height = min(Self.compactTargetSize.height, max(1, safeBounds.height)).rounded()
+            let width = min(targetSize.width, max(1, safeBounds.width)).rounded()
+            let height = min(targetSize.height, max(1, safeBounds.height)).rounded()
             let originX = (safeBounds.midX - (width / 2.0)).rounded()
             let originY = (safeBounds.midY - (height / 2.0)).rounded()
             return NSRect(x: originX, y: originY, width: width, height: height)
 
         case .fullScreenHub:
+            let overscan = tvModeEnabled ? Self.fullScreenTVOverscanMargin : Self.fullScreenOverscanMargin
             let insetFrame = screen.frame.insetBy(
-                dx: Self.fullScreenOverscanMargin,
-                dy: Self.fullScreenOverscanMargin
+                dx: overscan,
+                dy: overscan
             )
             let safeFrame = (insetFrame.width > 0 && insetFrame.height > 0)
                 ? insetFrame

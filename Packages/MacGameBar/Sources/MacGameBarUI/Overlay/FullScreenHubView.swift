@@ -21,9 +21,14 @@ public struct FullScreenHubView: View {
     public static func focusGraph(
         for tab: HubFilterTab,
         items: [GameCatalogItem],
-        activeSessions: [ActiveGameSession]
+        activeSessions: [ActiveGameSession],
+        isTVMode: Bool = false,
+        systemAudio: SystemAudioState = .unavailable
     ) -> FocusGraph {
         switch tab {
+        case .settings:
+            return OverlaySettingsView.focusGraph(systemAudio: systemAudio)
+
         case .activeSessions:
             let sessionNodes: [FocusNode] = activeSessions.map { session in
                 FocusNode(
@@ -92,10 +97,11 @@ public struct FullScreenHubView: View {
                 ]
                 : itemNodes
 
+            let columns = DesignMetrics(isTVMode: isTVMode).hubColumns
             let zone = FocusZone(
                 id: "zone.hub.\(tab.rawValue)",
                 title: tab.displayName,
-                layout: .grid(columns: libraryGridColumns),
+                layout: .grid(columns: columns),
                 nodes: resolvedNodes
             )
 
@@ -147,7 +153,10 @@ public struct FullScreenHubView: View {
                         .padding(.bottom, DesignTokens.spaceS)
                 }
 
-                XboxGlyphPromptBar(prompts: coordinator.activeGlyphPrompts)
+                XboxGlyphPromptBar(
+                    prompts: coordinator.activeGlyphPrompts,
+                    isTVMode: coordinator.settings.tvModeEnabled
+                )
             }
 
             if case .launching(let targetTitle, let detailMessage, let isColdStart) = coordinator.launchProgress {
@@ -227,6 +236,18 @@ public struct FullScreenHubView: View {
         .onChange(of: coordinator.launchProgress.isLaunching) { _, _ in
             syncFocusGraph(preservingFocus: true)
         }
+        .onChange(of: coordinator.settings.tvModeEnabled) { _, _ in
+            syncFocusGraph(preservingFocus: true)
+        }
+        .onChange(of: coordinator.systemAudioState) { _, _ in
+            if coordinator.selectedHubTab == .settings {
+                syncFocusGraph(preservingFocus: true)
+            }
+        }
+    }
+
+    private var metrics: DesignMetrics {
+        DesignMetrics(isTVMode: coordinator.settings.tvModeEnabled)
     }
 
     private var headerBar: some View {
@@ -234,18 +255,18 @@ public struct FullScreenHubView: View {
 
         return HStack(spacing: DesignTokens.spaceM) {
             HStack(spacing: DesignTokens.space12) {
-                MacGameBarLogoView(size: 36)
+                MacGameBarLogoView(size: metrics.logoSizeHub)
 
                 Text("MacGameBar")
-                    .font(DesignTokens.displayFont)
+                    .font(metrics.displayFont)
                     .foregroundStyle(DesignTokens.textPrimary)
 
                 Text("·")
-                    .font(DesignTokens.titleFont)
+                    .font(metrics.titleFont)
                     .foregroundStyle(DesignTokens.textTertiary)
 
-                Text("Library Hub")
-                    .font(DesignTokens.headingFont)
+                Text(coordinator.settings.tvModeEnabled ? "TV Library Hub" : "Library Hub")
+                    .font(metrics.headingFont)
                     .foregroundStyle(DesignTokens.textSecondary)
 
                 if activeCount > 0 {
@@ -387,12 +408,12 @@ public struct FullScreenHubView: View {
                             )
 
                         Text(LocalizedStringKey(tab.displayName))
-                            .font(DesignTokens.subheadingFont)
+                            .font(metrics.subheadingFont)
                             .foregroundStyle(isSelected ? DesignTokens.textPrimary : DesignTokens.textSecondary)
 
                         if count > 0 {
                             Text("\(count)")
-                                .font(DesignTokens.microFont.monospacedDigit())
+                                .font(metrics.microFont.monospacedDigit())
                                 .foregroundStyle(isSelected ? DesignTokens.textPrimary : DesignTokens.textSecondary)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
@@ -440,9 +461,15 @@ public struct FullScreenHubView: View {
     private var contentArea: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                if coordinator.selectedHubTab == .activeSessions {
+                switch coordinator.selectedHubTab {
+                case .settings:
+                    OverlaySettingsView(
+                        coordinator: coordinator,
+                        focusedNodeID: effectiveFocusedNodeID
+                    )
+                case .activeSessions:
                     activeSessionsHubContent
-                } else {
+                case .continuePlaying, .steam, .xboxPlay:
                     catalogGridHubContent
                 }
             }
@@ -517,10 +544,10 @@ public struct FullScreenHubView: View {
         } else {
             LazyVGrid(
                 columns: Array(
-                    repeating: GridItem(.flexible(), spacing: 20),
-                    count: Self.libraryGridColumns
+                    repeating: GridItem(.flexible(), spacing: metrics.hubGridSpacing),
+                    count: metrics.hubColumns
                 ),
-                spacing: 24
+                spacing: metrics.hubGridSpacing
             ) {
                 ForEach(items) { item in
                     let nodeID = Self.hubItemNodeID(for: item)
@@ -528,9 +555,10 @@ public struct FullScreenHubView: View {
                         game: item,
                         artworkCache: coordinator.artworkCache,
                         isFocused: isNodeFocused(nodeID),
-                        cardWidth: 168,
-                        cardHeight: 234,
+                        cardWidth: metrics.hubCardWidth,
+                        cardHeight: metrics.hubCardHeight,
                         subtitleBadge: subtitleBadge(for: item),
+                        isTVMode: coordinator.settings.tvModeEnabled,
                         onActivate: {
                             coordinator.activateNodeFromPointer(nodeID)
                         }
@@ -726,7 +754,9 @@ public struct FullScreenHubView: View {
                 Self.focusGraph(
                     for: coordinator.selectedHubTab,
                     items: items,
-                    activeSessions: coordinator.activeSessions
+                    activeSessions: coordinator.activeSessions,
+                    isTVMode: coordinator.settings.tvModeEnabled,
+                    systemAudio: coordinator.systemAudioState
                 ),
                 preservingFocus: preservingFocus
             )
@@ -737,6 +767,8 @@ public struct FullScreenHubView: View {
         switch tab {
         case .activeSessions:
             return coordinator.activeSessions.count
+        case .settings:
+            return 0
         case .continuePlaying, .steam, .xboxPlay:
             return coordinator.hubCatalogItems(for: tab).count
         }

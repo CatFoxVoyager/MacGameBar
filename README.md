@@ -31,9 +31,16 @@ Press **`Y`** from the floating strip to expand into the **Obsidian Console** da
 ![MacGameBar Compact Dashboard](docs/screenshots/01-compact-overlay.png)
 
 ### 10-Foot Full-Screen Library Hub *(Press `Y` again)*
-Press **`Y`** again to expand smoothly into the TV-readable 5-column cover-art grid with **`LB` / `RB`** category tabs (*Continue Playing*, *Steam Library*, *Xbox Play*, *Active Sessions*) — zero macOS Space switching.
+Press **`Y`** again to expand smoothly into the TV-readable cover-art grid (5 columns in Desktop Mode, 4 larger columns in **TV Mode**) with **`LB` / `RB`** category tabs (*Continue Playing*, *Steam Library*, *Xbox Play*, *Active Sessions*, *Settings*) — zero macOS Space switching.
 
 ![MacGameBar Full-Screen Library Hub](docs/screenshots/02-fullscreen-hub.png)
+
+### TV Mode (10-Foot Living-Room UI) & In-Overlay Controller Settings
+Toggle **TV Mode** right from the controller to scale all three overlay tiers for 2–3m couch readability — plus switch macOS audio output devices, control system volume (`-5%` / `Mute` / `+5%`), change Xbox backends, and manage MacGameBar from the Hub's **Settings** tab without ever touching a mouse.
+
+![MacGameBar TV Mode Floating Strip](docs/screenshots/05-tv-mode-strip.png)
+
+![MacGameBar TV Mode In-Overlay Settings & Audio](docs/screenshots/06-tv-mode-settings.png)
 
 ### Guided First-Run Onboarding & Silent Menu Bar Agent
 A live-polled 4-step Setup Wizard walks through `/Applications` placement, macOS Input Monitoring & Accessibility permissions, Game Controllers / Steam Guide-button conflicts, and Launch at Login — then stays quietly tucked into your menu bar (`LSUIElement`).
@@ -51,7 +58,8 @@ Windows gamers have **Xbox Game Bar** (`Win + G` / Xbox Guide button) to manage 
 
 **MacGameBar fixes that natively:**
 
-- **3-Tier Controller-First Overlay (`Y` / `B`)** — Starts as a sleek Windows-style **Ultra-Compact Floating Bar**, expands via **`Y`** into the **Compact Dashboard**, and expands again into the **10-Foot Full-Screen Library Hub**. Floats cleanly over native macOS Full-Screen Spaces and borderless Metal games via an auxiliary `NSPanel` with a `120ms` open/close input drain guard so button presses never leak into your game.
+- **3-Tier Controller-First Overlay (`Y` / `B`) + 10-Foot TV Mode** — Starts as a sleek Windows-style **Ultra-Compact Floating Bar**, expands via **`Y`** into the **Compact Dashboard**, and expands again into the **10-Foot Full-Screen Library Hub** (with a dedicated **TV Mode** scaling typography, 4-column cover art, and focus rings for living-room viewing at 2–3 meters). Floats cleanly over native macOS Full-Screen Spaces and borderless Metal games via an auxiliary `NSPanel` with a `120ms` open/close input drain guard.
+- **In-Overlay Controller Settings & macOS Audio Controls** — Switch macOS audio output devices (HDMI TV, AirPods, Bluetooth headsets, speakers), adjust volume (`-5%` / `Mute` / `+5%`) via native CoreAudio, toggle TV Mode, switch Xbox backends, rescan Steam, or safely quit MacGameBar — all from the Hub's **`Settings`** tab without touching a mouse.
 - **Dual-Layer Xbox Guide & Fallback Chord Capture** — Combines Apple's `GameController` (`GCController`) with passive `IOKit` HID (`IOHIDManager`) over Bluetooth 5.x (Consumer Page `0x0C` / `0x0223`) and USB-C, deduplicated across sources with a configurable fallback chord (default **`View + Menu`**).
 - **Automatic Multi-Drive Steam Discovery** — Pure-Swift VDF/ACF parser reads `libraryfolders.vdf`, `appmanifest_*.acf` (`StateFlags & 4`), and `localconfig.vdf` across internal and external drives, filters out non-game tools/runtimes, loads local `librarycache/` cover art (with CDN caching and matte architectural fallback), and launches Steam Big Picture or any title in one press.
 - **Xbox Cloud Gaming & Remote Play** — Launches true borderless full-screen `xbox.com/play` and `xbox.com/remoteplay` inside the built-in **WebKit** container by default (with persistent Microsoft sign-in & cookie vault across restarts), with optional **Chromium/Edge** (`--app --start-fullscreen --user-data-dir`) and **Greenlight** backends in Settings, macOS Local Network Privacy diagnostics, and **Context-Aware Guide Arbitration** (short Guide opens the in-stream Xbox Dashboard; long-press Guide or `View + Menu` summons MacGameBar).
@@ -66,7 +74,7 @@ Windows gamers have **Xbox Game Bar** (`Win + G` / Xbox Guide button) to manage 
 - **Operating System:** macOS 15.0 Sequoia or newer (tested live on macOS 27)
 - **Controller:** Xbox Wireless Controller (One S / Series X|S / Elite 2) over Bluetooth 5.x or USB-C
 - **Optional Runtimes:**
-  - **Microsoft Edge**, **Google Chrome**, **Brave**, or **Chromium** (recommended default backend for Xbox Cloud Gaming & Remote Play WebRTC H.264 Mainline support; falls back automatically to built-in `WKWebView`)
+  - **Microsoft Edge**, **Google Chrome**, **Brave**, or **Chromium** *(optional — built-in `WKWebView` is used by default for zero-dependency full-screen Xbox Cloud Gaming & Remote Play; Chromium/Edge is selectable in Settings for WebRTC H.264 Mainline support)*
   - **Steam for macOS** for local game discovery and Big Picture launching
 
 ---

@@ -21,6 +21,7 @@ private enum DefaultsKey {
     static let macOSConflictAcknowledged = "com.macgamebar.onboarding.macOSConflictAcknowledged"
     static let steamConflictAcknowledged = "com.macgamebar.onboarding.steamConflictAcknowledged"
     static let defaultOverlayStyle = "com.macgamebar.settings.defaultOverlayStyle"
+    static let tvModeEnabled = "com.macgamebar.settings.tvModeEnabled"
 }
 
 @MainActor
@@ -48,6 +49,7 @@ public final class AgentCoordinator {
     private let sessionManager: any SessionManaging
     private let updateChecker: any UpdateChecking
     private let onboardingWindowController: OnboardingWindowController
+    private let systemAudioController: any SystemAudioControlling
     private let clock: any MonotonicClock
     private let userDefaults: UserDefaults
 
@@ -108,6 +110,7 @@ public final class AgentCoordinator {
     public private(set) var activeSessions: [ActiveGameSession] = []
     public private(set) var selectedHubTab: HubFilterTab = .continuePlaying
     public private(set) var sessionQuitPhase: SessionQuitPhase = .idle
+    public private(set) var systemAudioState: SystemAudioState = .unavailable
 
     public var continuePlayingItems: [GameCatalogItem] {
         UnifiedLibraryService.continuePlayingItems(
@@ -173,6 +176,7 @@ public final class AgentCoordinator {
         sessionManager: (any SessionManaging)? = nil,
         updateChecker: (any UpdateChecking)? = nil,
         onboardingWindowController: OnboardingWindowController? = nil,
+        systemAudioController: (any SystemAudioControlling)? = nil,
         clock: (any MonotonicClock)? = nil,
         userDefaults: UserDefaults = .standard,
         bundlePath: String = Bundle.main.bundlePath,
@@ -221,6 +225,7 @@ public final class AgentCoordinator {
 
         let resolvedUpdateChecker: any UpdateChecking = updateChecker ?? UpdateService()
         let resolvedOnboardingWindowController = onboardingWindowController ?? OnboardingWindowController()
+        let resolvedSystemAudioController: any SystemAudioControlling = systemAudioController ?? SystemAudioService()
 
         self.inputService = resolvedInputService
         self.permissionsChecker = resolvedPermissionsChecker
@@ -239,6 +244,7 @@ public final class AgentCoordinator {
         self.sessionManager = resolvedSessionManager
         self.updateChecker = resolvedUpdateChecker
         self.onboardingWindowController = resolvedOnboardingWindowController
+        self.systemAudioController = resolvedSystemAudioController
         self.clock = resolvedClock
         self.userDefaults = userDefaults
         let evaluatedInstallLocation = InstallLocationPolicy.evaluate(
@@ -267,6 +273,7 @@ public final class AgentCoordinator {
         let persistedOverlayStyle = DefaultOverlayStyle(
             persistedRawValue: userDefaults.string(forKey: DefaultsKey.defaultOverlayStyle)
         )
+        let tvModeEnabled = userDefaults.bool(forKey: DefaultsKey.tvModeEnabled)
 
         self.hasShownXboxGuideHintOnce = userDefaults.bool(forKey: DefaultsKey.xboxGuideHintShownOnce)
         self.lastXboxLaunchTimestamps = Self.loadXboxLaunchTimestamps(from: userDefaults)
@@ -292,17 +299,20 @@ public final class AgentCoordinator {
             hasCompletedOnboarding: hasCompletedOnboarding,
             macOSConflictAcknowledged: macOSConflictAcknowledged,
             steamConflictAcknowledged: steamConflictAcknowledged,
-            defaultOverlayStyle: persistedOverlayStyle
+            defaultOverlayStyle: persistedOverlayStyle,
+            tvModeEnabled: tvModeEnabled
         )
         self.triggerEngine = TriggerEngine(fallbackChordPreset: persistedPreset)
         self.appStateMachine = AppStateMachine(
             defaultSummonPresentation: persistedOverlayStyle.presentation
         )
         resolvedOverlayController.setElevatedLevel(elevatedOverlay)
+        resolvedOverlayController.setTVModeEnabled(tvModeEnabled, animated: false)
 
         self.permissionsStatus = resolvedPermissionsChecker.inputMonitoringStatus()
         self.accessibilityStatus = resolvedPermissionsChecker.accessibilityStatus()
         self.loginItemStatus = resolvedLoginItemManager.currentStatus()
+        self.systemAudioState = resolvedSystemAudioController.currentState()
         syncOverlayState()
     }
 
@@ -512,12 +522,14 @@ public final class AgentCoordinator {
     }
 
     public func showOverlay(_ presentation: OverlayPresentation = .compactBar) {
+        refreshSystemAudioState()
         let effects = appStateMachine.showOverlay(presentation, at: clock.now)
         processAppEffects(effects)
     }
 
     public func setOverlayPresentation(_ presentation: OverlayPresentation) {
         if presentation.isVisible {
+            refreshSystemAudioState()
             let effects = appStateMachine.showOverlay(presentation, at: clock.now)
             processAppEffects(effects)
         } else {
@@ -528,12 +540,21 @@ public final class AgentCoordinator {
     public func selectHubTab(_ tab: HubFilterTab) {
         guard selectedHubTab != tab else { return }
         selectedHubTab = tab
+        if tab == .settings {
+            refreshSystemAudioState()
+        }
         uiFeedbackService.play(
             .focusMove,
             audioEnabled: settings.uiAudioFeedbackEnabled,
             hapticsEnabled: settings.hapticFeedbackEnabled,
             controller: resolvedActiveGCController()
         )
+    }
+
+    public func openSettingsTabInHub() {
+        refreshSystemAudioState()
+        selectedHubTab = .settings
+        setOverlayPresentation(.fullScreenHub)
     }
 
     public func cycleHubTab(delta: Int) {
@@ -875,6 +896,78 @@ public final class AgentCoordinator {
         userDefaults.set(style.rawValue, forKey: DefaultsKey.defaultOverlayStyle)
         appStateMachine.defaultSummonPresentation = style.presentation
         logger.info("Updated default overlay style to '\(style.rawValue, privacy: .public)'")
+    }
+
+    public func cycleDefaultOverlayStyle() {
+        let all = DefaultOverlayStyle.allCases
+        let nextIndex = ((all.firstIndex(of: settings.defaultOverlayStyle) ?? 0) + 1) % all.count
+        let next = all[nextIndex]
+        updateDefaultOverlayStyle(next)
+        overlayStatusMessage = "Default overlay: \(next.displayName)"
+    }
+
+    public func cycleXboxBackendKind() {
+        let all = XboxStreamingBackendKind.allCases
+        let nextIndex = ((all.firstIndex(of: settings.xboxBackendKind) ?? 0) + 1) % all.count
+        let next = all[nextIndex]
+        updateXboxBackendKind(next)
+        overlayStatusMessage = "Xbox backend: \(resolvedXboxBackend.resolved.displayName)"
+    }
+
+    public func setTVModeEnabled(_ enabled: Bool) {
+        settings.tvModeEnabled = enabled
+        userDefaults.set(enabled, forKey: DefaultsKey.tvModeEnabled)
+        overlayController.setTVModeEnabled(enabled, animated: true)
+        overlayStatusMessage = enabled ? "TV Mode enabled (10-foot scale)" : "TV Mode disabled (Desktop scale)"
+        logger.info("Updated TV Mode (enabled=\(enabled, privacy: .public))")
+    }
+
+    public func toggleTVMode() {
+        setTVModeEnabled(!settings.tvModeEnabled)
+    }
+
+    public func refreshSystemAudioState() {
+        systemAudioState = systemAudioController.currentState()
+    }
+
+    public func adjustSystemVolume(by delta: Int) {
+        let updated = systemAudioController.adjustVolume(by: delta)
+        systemAudioState = updated
+        if updated.isVolumeAvailable {
+            overlayStatusMessage = updated.isMuted ? "Audio muted" : "Volume: \(updated.volumePercent)%"
+        } else {
+            overlayStatusMessage = "Volume controlled by external TV/HDMI device"
+        }
+    }
+
+    public func toggleSystemMute() {
+        let updated = systemAudioController.toggleMute()
+        systemAudioState = updated
+        overlayStatusMessage = updated.isMuted ? "Audio muted" : "Audio unmuted (\(updated.volumePercent)%)"
+    }
+
+    public func cycleAudioOutputDevice() {
+        let updated = systemAudioController.cycleOutputDevice()
+        systemAudioState = updated
+        if let name = updated.activeOutputDeviceName {
+            overlayStatusMessage = "Audio output: \(name)"
+        } else {
+            overlayStatusMessage = "No macOS audio output devices found"
+        }
+    }
+
+    public func requestQuitMacGameBar() {
+        presentConfirmationModal(
+            ConfirmationModalState(
+                id: "quit-macgamebar",
+                title: "Quit MacGameBar?",
+                message: "MacGameBar will stop listening for the Xbox Guide button until you reopen it from Applications.",
+                confirmLabel: "Quit MacGameBar",
+                cancelLabel: "Cancel",
+                isDestructive: true,
+                sourceNodeID: FocusNodeID(rawValue: "settings.quit-app")
+            )
+        )
     }
 
     public func launchCatalogItem(_ item: GameCatalogItem) {
@@ -1331,6 +1424,16 @@ public final class AgentCoordinator {
             return
         }
 
+        if nodeID.rawValue == "action.open-settings" {
+            openSettingsTabInHub()
+            return
+        }
+
+        if nodeID.rawValue.hasPrefix("settings.") {
+            handleSettingsNodeActivation(nodeID)
+            return
+        }
+
         let activeSessionPrefix = "session.active."
         if nodeID.rawValue.hasPrefix(activeSessionPrefix) {
             let sessionID = String(nodeID.rawValue.dropFirst(activeSessionPrefix.count))
@@ -1479,7 +1582,49 @@ public final class AgentCoordinator {
         logger.info("Activated overlay node '\(nodeID.rawValue, privacy: .public)' via button '\(button.rawValue, privacy: .public)'")
     }
 
+    private func handleSettingsNodeActivation(_ nodeID: FocusNodeID) {
+        switch nodeID.rawValue {
+        case "settings.tv-mode":
+            toggleTVMode()
+        case "settings.overlay-style":
+            cycleDefaultOverlayStyle()
+        case "settings.xbox-backend":
+            cycleXboxBackendKind()
+        case "settings.audio-output":
+            cycleAudioOutputDevice()
+        case "settings.volume-down":
+            adjustSystemVolume(by: -5)
+        case "settings.volume-mute":
+            toggleSystemMute()
+        case "settings.volume-up":
+            adjustSystemVolume(by: 5)
+        case "settings.ui-sound":
+            setUIAudioFeedbackEnabled(!settings.uiAudioFeedbackEnabled)
+            overlayStatusMessage = settings.uiAudioFeedbackEnabled ? "UI Focus Sound: On" : "UI Focus Sound: Off"
+        case "settings.haptics":
+            setHapticFeedbackEnabled(!settings.hapticFeedbackEnabled)
+            overlayStatusMessage = settings.hapticFeedbackEnabled ? "Controller Haptics: On" : "Controller Haptics: Off"
+        case "settings.elevated-overlay":
+            setElevatedOverlayLevel(!settings.elevatedOverlayLevel)
+            overlayStatusMessage = settings.elevatedOverlayLevel ? "Elevated Overlay (.screenSaver): On" : "Elevated Overlay: Standard"
+        case "settings.rescan-steam":
+            refreshSteamLibrary(showStatusToast: true)
+        case "settings.check-lan":
+            runRemotePlayDiagnostics()
+            overlayStatusMessage = "Checking macOS Local Network..."
+        case "settings.quit-app":
+            requestQuitMacGameBar()
+        default:
+            break
+        }
+    }
+
     private func handleConfirmedModal(modalID: String, sourceNodeID: FocusNodeID?) {
+        if modalID == "quit-macgamebar" {
+            logger.info("User confirmed Quit MacGameBar from controller overlay")
+            NSApp.terminate(nil)
+            return
+        }
         if modalID.hasPrefix(SessionLifecycleEngine.gracefulQuitModalPrefix) {
             let effect = quitLifecycleEngine.confirmGracefulQuit(at: clock.now)
             sessionQuitPhase = quitLifecycleEngine.quitPhase

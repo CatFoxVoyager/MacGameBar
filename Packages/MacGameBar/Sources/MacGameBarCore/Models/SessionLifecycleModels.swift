@@ -194,6 +194,7 @@ public enum HubFilterTab: String, Equatable, Hashable, CaseIterable, Identifiabl
     case steam
     case xboxPlay
     case activeSessions
+    case settings
 
     public var id: String {
         rawValue
@@ -209,6 +210,8 @@ public enum HubFilterTab: String, Equatable, Hashable, CaseIterable, Identifiabl
             return "Xbox Play"
         case .activeSessions:
             return "Active Sessions"
+        case .settings:
+            return "Settings"
         }
     }
 
@@ -222,6 +225,8 @@ public enum HubFilterTab: String, Equatable, Hashable, CaseIterable, Identifiabl
             return "cloud.fill"
         case .activeSessions:
             return "rectangle.stack.fill"
+        case .settings:
+            return "gearshape.fill"
         }
     }
 

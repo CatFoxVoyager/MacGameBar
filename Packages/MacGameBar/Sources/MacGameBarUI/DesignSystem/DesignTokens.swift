@@ -85,6 +85,64 @@ public enum DesignTokens {
     public static let clockHubFont = Font.system(size: 16, weight: .semibold, design: .default).monospacedDigit()
 }
 
+public struct DesignMetrics: Equatable, Sendable {
+    public let isTVMode: Bool
+
+    public init(isTVMode: Bool) {
+        self.isTVMode = isTVMode
+    }
+
+    public var displayFont: Font {
+        .system(size: isTVMode ? 30 : 24, weight: .bold, design: .default)
+    }
+
+    public var titleFont: Font {
+        .system(size: isTVMode ? 25 : 20, weight: .bold, design: .default)
+    }
+
+    public var headingFont: Font {
+        .system(size: isTVMode ? 20 : 16, weight: .semibold, design: .default)
+    }
+
+    public var subheadingFont: Font {
+        .system(size: isTVMode ? 17 : 14, weight: .semibold, design: .default)
+    }
+
+    public var bodyFont: Font {
+        .system(size: isTVMode ? 16 : 13, weight: .medium, design: .default)
+    }
+
+    public var captionFont: Font {
+        .system(size: isTVMode ? 14 : 12, weight: .medium, design: .default)
+    }
+
+    public var microFont: Font {
+        .system(size: isTVMode ? 13 : 11, weight: .semibold, design: .default)
+    }
+
+    public var clockFont: Font {
+        .system(size: isTVMode ? 19 : 15, weight: .semibold, design: .default).monospacedDigit()
+    }
+
+    public var logoSizeCompact: CGFloat { isTVMode ? 42 : 32 }
+    public var logoSizeHub: CGFloat { isTVMode ? 46 : 36 }
+    public var logoSizeStrip: CGFloat { isTVMode ? 44 : 36 }
+
+    public var hubColumns: Int { isTVMode ? 4 : 5 }
+    public var hubCardWidth: CGFloat { isTVMode ? 216 : 168 }
+    public var hubCardHeight: CGFloat { isTVMode ? 300 : 234 }
+    public var compactCardWidth: CGFloat { isTVMode ? 156 : 132 }
+    public var compactCardHeight: CGFloat { isTVMode ? 216 : 184 }
+    public var hubGridSpacing: CGFloat { isTVMode ? 28 : 24 }
+
+    public var stripTileMinHeight: CGFloat { isTVMode ? 56 : 44 }
+    public var stripIconBoxSize: CGFloat { isTVMode ? 34 : 28 }
+    public var stripIconFontSize: CGFloat { isTVMode ? 16 : 13 }
+    public var stripPromptBarHeight: CGFloat { isTVMode ? 42 : 32 }
+
+    public var focusLineWidth: CGFloat { isTVMode ? 3.0 : 2.0 }
+}
+
 public extension Color {
     init(hex: UInt32, opacity: Double = 1.0) {
         let red = Double((hex >> 16) & 0xFF) / 255.0

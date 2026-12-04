@@ -5,6 +5,7 @@ import MacGameBarMacOS
 public struct UltraCompactBarView: View {
     public enum NodeID {
         public static let expandDashboard: FocusNodeID = "action.expand-compact"
+        public static let openSettings: FocusNodeID = "action.open-settings"
         public static let closeOverlay: FocusNodeID = "action.close"
         public static let xboxCloud: FocusNodeID = CompactOverlayView.NodeID.xboxCloud
         public static let xboxRemote: FocusNodeID = CompactOverlayView.NodeID.xboxRemote
@@ -109,6 +110,17 @@ public struct UltraCompactBarView: View {
 
         nodes.append(
             FocusNode(
+                id: NodeID.openSettings,
+                title: "Settings",
+                isEnabled: true,
+                contextualPrompts: [
+                    XboxGlyphPrompt(button: .a, label: "Audio & Settings", isEmphasized: true)
+                ]
+            )
+        )
+
+        nodes.append(
+            FocusNode(
                 id: NodeID.closeOverlay,
                 title: "Close",
                 isEnabled: true,
@@ -188,17 +200,23 @@ public struct UltraCompactBarView: View {
         }
     }
 
+    private var metrics: DesignMetrics {
+        DesignMetrics(isTVMode: coordinator.settings.tvModeEnabled)
+    }
+
     private var topActionStrip: some View {
-        HStack(spacing: DesignTokens.space12) {
-            MacGameBarLogoView(size: 36)
+        let isTV = coordinator.settings.tvModeEnabled
+
+        return HStack(spacing: DesignTokens.space12) {
+            MacGameBarLogoView(size: metrics.logoSizeStrip)
 
             Rectangle()
                 .fill(DesignTokens.hairline)
-                .frame(width: 1, height: 28)
+                .frame(width: 1, height: isTV ? 36 : 28)
 
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: DesignTokens.spaceS) {
+                    HStack(spacing: isTV ? DesignTokens.space12 : DesignTokens.spaceS) {
                         ForEach(stripActions) { action in
                             stripButton(action)
                                 .id(action.id)
@@ -218,11 +236,11 @@ public struct UltraCompactBarView: View {
 
             Rectangle()
                 .fill(DesignTokens.hairline)
-                .frame(width: 1, height: 28)
+                .frame(width: 1, height: isTV ? 36 : 28)
 
             compactTelemetryCluster
         }
-        .padding(.horizontal, DesignTokens.spaceM)
+        .padding(.horizontal, isTV ? DesignTokens.spaceL : DesignTokens.spaceM)
         .padding(.vertical, DesignTokens.space12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -304,6 +322,17 @@ public struct UltraCompactBarView: View {
 
         items.append(
             StripActionModel(
+                id: NodeID.openSettings,
+                title: nil,
+                subtitle: nil,
+                symbolName: "gearshape.fill",
+                tint: DesignTokens.textSecondary,
+                isLiveSession: false
+            )
+        )
+
+        items.append(
+            StripActionModel(
                 id: NodeID.closeOverlay,
                 title: nil,
                 subtitle: nil,
@@ -318,6 +347,7 @@ public struct UltraCompactBarView: View {
 
     private func stripButton(_ action: StripActionModel) -> some View {
         let isFocused = coordinator.focusedNodeID == action.id && !coordinator.activeModal.isPresented
+        let isTV = coordinator.settings.tvModeEnabled
 
         return Button {
             coordinator.activateNodeFromPointer(action.id)
@@ -326,10 +356,10 @@ public struct UltraCompactBarView: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: DesignTokens.radiusS, style: .continuous)
                         .fill(action.tint.opacity(isFocused ? 0.24 : 0.14))
-                        .frame(width: 28, height: 28)
+                        .frame(width: metrics.stripIconBoxSize, height: metrics.stripIconBoxSize)
 
                     Image(systemName: action.symbolName)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: metrics.stripIconFontSize, weight: .semibold))
                         .foregroundStyle(isFocused ? DesignTokens.textPrimary : action.tint)
                 }
 
@@ -339,17 +369,17 @@ public struct UltraCompactBarView: View {
                             if action.isLiveSession {
                                 Circle()
                                     .fill(DesignTokens.accent)
-                                    .frame(width: 6, height: 6)
+                                    .frame(width: isTV ? 7 : 6, height: isTV ? 7 : 6)
                             }
                             Text(title)
-                                .font(DesignTokens.bodyFont.weight(.semibold))
+                                .font(metrics.bodyFont.weight(.semibold))
                                 .foregroundStyle(DesignTokens.textPrimary)
                                 .lineLimit(1)
                         }
 
                         if let subtitle = action.subtitle {
                             Text(subtitle)
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.system(size: isTV ? 12 : 10, weight: .semibold))
                                 .foregroundStyle(action.isLiveSession ? DesignTokens.accentBright : DesignTokens.textTertiary)
                                 .lineLimit(1)
                         }
@@ -358,7 +388,7 @@ public struct UltraCompactBarView: View {
             }
             .padding(.horizontal, action.title == nil ? DesignTokens.spaceS : DesignTokens.space12)
             .padding(.vertical, DesignTokens.spaceS)
-            .frame(minHeight: 44)
+            .frame(minHeight: metrics.stripTileMinHeight)
             .background(
                 RoundedRectangle(cornerRadius: DesignTokens.radiusM, style: .continuous)
                     .fill(isFocused ? DesignTokens.surfaceElevated : DesignTokens.surface)
@@ -368,41 +398,58 @@ public struct UltraCompactBarView: View {
         .couchFocusRing(
             isFocused: isFocused,
             cornerRadius: DesignTokens.radiusM,
-            accentColor: DesignTokens.accent
+            accentColor: DesignTokens.accent,
+            isTVMode: isTV
         )
     }
 
     private var compactTelemetryCluster: some View {
-        HStack(spacing: DesignTokens.space12) {
+        let isTV = coordinator.settings.tvModeEnabled
+        let audio = coordinator.systemAudioState
+
+        return HStack(spacing: DesignTokens.space12) {
+            if audio.isVolumeAvailable || audio.isMuted {
+                HStack(spacing: DesignTokens.spaceXS) {
+                    Image(systemName: audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.system(size: isTV ? 14 : 11, weight: .medium))
+                        .foregroundStyle(audio.isMuted ? DesignTokens.semanticDanger : DesignTokens.textSecondary)
+                    if !audio.isMuted {
+                        Text("\(audio.volumePercent)%")
+                            .font(metrics.captionFont.monospacedDigit())
+                            .foregroundStyle(DesignTokens.textSecondary)
+                    }
+                }
+            }
+
             if let controller = primaryController {
                 HStack(spacing: DesignTokens.spaceXS) {
                     Circle()
                         .fill(DesignTokens.accent)
-                        .frame(width: 6, height: 6)
+                        .frame(width: isTV ? 7 : 6, height: isTV ? 7 : 6)
 
                     if let percentage = controller.batteryPercentage {
                         Image(systemName: batterySymbol(for: controller, percentage: percentage))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: isTV ? 14 : 12, weight: .medium))
                             .foregroundStyle(batteryColor(for: controller, percentage: percentage))
                         Text("\(percentage)%")
-                            .font(DesignTokens.captionFont.monospacedDigit())
+                            .font(metrics.captionFont.monospacedDigit())
                             .foregroundStyle(DesignTokens.textSecondary)
                     } else {
                         Text(controller.transport.displayLabel)
-                            .font(DesignTokens.microFont)
+                            .font(metrics.microFont)
                             .foregroundStyle(DesignTokens.textSecondary)
                     }
                 }
             } else {
                 Image(systemName: "gamecontroller")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: isTV ? 14 : 12, weight: .medium))
                     .foregroundStyle(DesignTokens.textTertiary)
             }
 
             if coordinator.isOverlayVisible {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     Text(context.date, format: .dateTime.hour().minute())
-                        .font(DesignTokens.clockCompactFont)
+                        .font(metrics.clockFont)
                         .foregroundStyle(DesignTokens.textPrimary)
                 }
             }
@@ -420,24 +467,26 @@ public struct UltraCompactBarView: View {
     }
 
     private var microPromptBar: some View {
-        HStack(spacing: DesignTokens.spaceM) {
+        let isTV = coordinator.settings.tvModeEnabled
+
+        return HStack(spacing: DesignTokens.spaceM) {
             HStack(spacing: DesignTokens.spaceXS) {
-                XboxGlyphBadge(button: .dpad, isCompact: true)
+                XboxGlyphBadge(button: .dpad, isCompact: !isTV)
                 Text("Navigate")
-                    .font(DesignTokens.captionFont)
+                    .font(metrics.captionFont)
                     .foregroundStyle(DesignTokens.textSecondary)
             }
 
             Rectangle()
                 .fill(DesignTokens.hairline)
-                .frame(width: 1, height: 12)
+                .frame(width: 1, height: isTV ? 16 : 12)
 
             HStack(spacing: DesignTokens.spaceM) {
                 ForEach(coordinator.activeGlyphPrompts) { prompt in
                     HStack(spacing: 6) {
-                        XboxGlyphBadge(button: prompt.button, isCompact: true)
+                        XboxGlyphBadge(button: prompt.button, isCompact: !isTV)
                         Text(LocalizedStringKey(prompt.label))
-                            .font(prompt.isEmphasized ? DesignTokens.captionFont.weight(.semibold) : DesignTokens.captionFont)
+                            .font(prompt.isEmphasized ? metrics.captionFont.weight(.semibold) : metrics.captionFont)
                             .foregroundStyle(prompt.isEmphasized ? DesignTokens.textPrimary : DesignTokens.textSecondary)
                             .lineLimit(1)
                     }
@@ -446,8 +495,8 @@ public struct UltraCompactBarView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, DesignTokens.spaceM)
-        .frame(height: 32)
+        .padding(.horizontal, isTV ? DesignTokens.spaceL : DesignTokens.spaceM)
+        .frame(height: metrics.stripPromptBarHeight)
         .frame(maxWidth: .infinity)
         .background(DesignTokens.surfaceSubtle.opacity(0.92))
         .overlay(alignment: .top) {

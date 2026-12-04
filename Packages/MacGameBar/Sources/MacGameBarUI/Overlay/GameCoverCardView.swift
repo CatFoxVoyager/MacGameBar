@@ -17,6 +17,7 @@ public struct GameCoverCardView: View {
     public let cardWidth: CGFloat
     public let cardHeight: CGFloat
     public let subtitleBadge: String?
+    public let isTVMode: Bool
     public let onActivate: () -> Void
 
     @State private var loadedImage: NSImage?
@@ -28,6 +29,7 @@ public struct GameCoverCardView: View {
         cardWidth: CGFloat = GameCoverCardView.cardWidth,
         cardHeight: CGFloat = GameCoverCardView.cardHeight,
         subtitleBadge: String? = nil,
+        isTVMode: Bool = false,
         onActivate: @escaping () -> Void
     ) {
         self.game = game
@@ -36,6 +38,7 @@ public struct GameCoverCardView: View {
         self.cardWidth = cardWidth
         self.cardHeight = cardHeight
         self.subtitleBadge = subtitleBadge
+        self.isTVMode = isTVMode
         self.onActivate = onActivate
     }
 
@@ -89,7 +92,8 @@ public struct GameCoverCardView: View {
         .couchFocusRing(
             isFocused: isFocused,
             cornerRadius: cornerRadius,
-            accentColor: DesignTokens.accent
+            accentColor: DesignTokens.accent,
+            isTVMode: isTVMode
         )
         .accessibilityLabel(Text(game.title))
         .task(id: game.artwork) {
@@ -114,7 +118,10 @@ public struct GameCoverCardView: View {
     }
 
     private var titleFontSize: CGFloat {
-        isLargeCard ? 15 : 13
+        if isTVMode {
+            return isLargeCard ? 19 : 16
+        }
+        return isLargeCard ? 15 : 13
     }
 
     private var ecosystemBadgeLabel: LocalizedStringKey {

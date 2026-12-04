@@ -84,30 +84,34 @@ public struct XboxGlyphBadge: View {
 
 public struct XboxGlyphPromptBar: View {
     public let prompts: [XboxGlyphPrompt]
+    public let isTVMode: Bool
 
-    public init(prompts: [XboxGlyphPrompt]) {
+    public init(prompts: [XboxGlyphPrompt], isTVMode: Bool = false) {
         self.prompts = prompts
+        self.isTVMode = isTVMode
     }
 
     public var body: some View {
-        HStack(spacing: DesignTokens.spaceM) {
+        let metrics = DesignMetrics(isTVMode: isTVMode)
+
+        HStack(spacing: isTVMode ? DesignTokens.spaceL : DesignTokens.spaceM) {
             HStack(spacing: DesignTokens.spaceS) {
-                XboxGlyphBadge(button: .dpad, isCompact: true)
+                XboxGlyphBadge(button: .dpad, isCompact: !isTVMode)
                 Text("Navigate")
-                    .font(DesignTokens.bodyFont)
+                    .font(metrics.bodyFont)
                     .foregroundStyle(DesignTokens.textSecondary)
             }
 
             Rectangle()
                 .fill(DesignTokens.hairline)
-                .frame(width: 1, height: 16)
+                .frame(width: 1, height: isTVMode ? 20 : 16)
 
-            HStack(spacing: DesignTokens.spaceM) {
+            HStack(spacing: isTVMode ? DesignTokens.spaceL : DesignTokens.spaceM) {
                 ForEach(prompts) { prompt in
                     HStack(spacing: DesignTokens.spaceS) {
-                        XboxGlyphBadge(button: prompt.button, isCompact: true)
+                        XboxGlyphBadge(button: prompt.button, isCompact: !isTVMode)
                         Text(LocalizedStringKey(prompt.label))
-                            .font(prompt.isEmphasized ? DesignTokens.subheadingFont : DesignTokens.bodyFont)
+                            .font(prompt.isEmphasized ? metrics.subheadingFont : metrics.bodyFont)
                             .foregroundStyle(prompt.isEmphasized ? DesignTokens.textPrimary : DesignTokens.textSecondary)
                             .lineLimit(1)
                     }
@@ -129,7 +133,7 @@ public struct XboxGlyphPromptBar: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, DesignTokens.spaceL)
-        .padding(.vertical, DesignTokens.space12)
+        .padding(.vertical, isTVMode ? DesignTokens.spaceM : DesignTokens.space12)
         .frame(maxWidth: .infinity)
         .background(DesignTokens.surfaceSubtle.opacity(0.92))
         .overlay(alignment: .top) {

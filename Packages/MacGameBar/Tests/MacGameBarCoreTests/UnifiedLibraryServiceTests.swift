@@ -215,12 +215,14 @@ struct UnifiedLibraryServiceTests {
         #expect(HubFilterTab.continuePlaying.stepped(by: 1) == .steam)
         #expect(HubFilterTab.steam.stepped(by: 1) == .xboxPlay)
         #expect(HubFilterTab.xboxPlay.stepped(by: 1) == .activeSessions)
-        #expect(HubFilterTab.activeSessions.stepped(by: 1) == .continuePlaying)
+        #expect(HubFilterTab.activeSessions.stepped(by: 1) == .settings)
+        #expect(HubFilterTab.settings.stepped(by: 1) == .continuePlaying)
 
-        #expect(HubFilterTab.continuePlaying.stepped(by: -1) == .activeSessions)
+        #expect(HubFilterTab.continuePlaying.stepped(by: -1) == .settings)
+        #expect(HubFilterTab.settings.stepped(by: -1) == .activeSessions)
         #expect(HubFilterTab.activeSessions.stepped(by: -1) == .xboxPlay)
-        #expect(HubFilterTab.continuePlaying.stepped(by: -5) == .activeSessions)
-        #expect(HubFilterTab.continuePlaying.stepped(by: 6) == .xboxPlay)
+        #expect(HubFilterTab.continuePlaying.stepped(by: -6) == .settings)
+        #expect(HubFilterTab.continuePlaying.stepped(by: 7) == .xboxPlay)
 
         for tab in HubFilterTab.allCases {
             #expect(!tab.displayName.isEmpty)

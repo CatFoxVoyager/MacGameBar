@@ -127,7 +127,7 @@ public enum UnifiedLibraryService: Sendable {
                 }
             }
 
-        case .activeSessions:
+        case .activeSessions, .settings:
             _ = activeSessions
             return []
         }
