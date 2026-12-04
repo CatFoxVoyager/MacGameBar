@@ -10,18 +10,23 @@ public enum GuideArbitrationPolicy: Sendable {
     public static func decide(
         triggerKind: TriggerKind,
         overlayPresentation: OverlayPresentation,
-        activeXboxStream: XboxActiveStreamSession?
+        activeXboxStream: XboxActiveStreamSession?,
+        hasActiveGameSession: Bool = false,
+        fallbackChordEnabled: Bool = true
     ) -> GuideArbitrationDecision {
         if overlayPresentation.isVisible {
             return .dismissOverlay
         }
 
-        if activeXboxStream != nil {
+        let isInActiveGame = activeXboxStream != nil || hasActiveGameSession
+        if isInActiveGame {
             switch triggerKind {
+            case .fallbackChord:
+                return .summonOverlay
+            case .guideLongPress:
+                return fallbackChordEnabled ? .passThroughToXboxStream : .summonOverlay
             case .guideShortPress:
                 return .passThroughToXboxStream
-            case .guideLongPress, .fallbackChord:
-                return .summonOverlay
             }
         }
 

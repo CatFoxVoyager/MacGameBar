@@ -11,19 +11,20 @@ struct AgentStateTests {
         #expect(MenuBarIconState.pulsing.symbolName == "gamecontroller.fill")
     }
 
-    @Test("FallbackChordPreset exposes curated 5-preset list and safe default fallback")
+    @Test("FallbackChordPreset exposes curated 6-preset list with Moonlight combo default fallback")
     func fallbackChordPresetsAndFallback() {
-        #expect(FallbackChordPreset.allCases.count == 5)
-        #expect(FallbackChordPreset.defaultPreset == .viewMenu)
+        #expect(FallbackChordPreset.allCases.count == 6)
+        #expect(FallbackChordPreset.defaultPreset == .lbRbViewMenu)
+        #expect(FallbackChordPreset.lbRbViewMenu.requiredButtons == [.leftShoulder, .rightShoulder, .view, .menu])
         #expect(FallbackChordPreset.viewMenu.requiredButtons == [.view, .menu])
         #expect(FallbackChordPreset.lbRbView.requiredButtons == [.leftShoulder, .rightShoulder, .view])
         #expect(FallbackChordPreset.lbRbMenu.requiredButtons == [.leftShoulder, .rightShoulder, .menu])
         #expect(FallbackChordPreset.menuL3.requiredButtons == [.menu, .leftThumbstickButton])
         #expect(FallbackChordPreset.disabled.requiredButtons.isEmpty)
 
-        #expect(FallbackChordPreset(persistedRawValue: nil) == .viewMenu)
-        #expect(FallbackChordPreset(persistedRawValue: "") == .viewMenu)
-        #expect(FallbackChordPreset(persistedRawValue: "invalid_chord_preset") == .viewMenu)
+        #expect(FallbackChordPreset(persistedRawValue: nil) == .lbRbViewMenu)
+        #expect(FallbackChordPreset(persistedRawValue: "") == .lbRbViewMenu)
+        #expect(FallbackChordPreset(persistedRawValue: "invalid_chord_preset") == .lbRbViewMenu)
 
         for preset in FallbackChordPreset.allCases {
             #expect(FallbackChordPreset(persistedRawValue: preset.rawValue) == preset)

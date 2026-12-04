@@ -252,18 +252,31 @@ public final class OverlayPanelController {
             if window === overlayPanel {
                 continue
             }
-            if window is NSPanel {
-                continue
-            }
             guard window.isVisible else {
                 continue
             }
 
             let className = NSStringFromClass(type(of: window))
-            if className.contains("StatusBar") || className.contains("MenuBarExtra") {
+
+            // Never orderOut NSStatusBarWindow (the menu bar icon itself).
+            if className.contains("NSStatusBarWindow") {
                 continue
             }
-            if window.level == .statusBar || window.level == .mainMenu || window.level == .popUpMenu {
+
+            // Always dismiss the MenuBarExtra popover window when entering the Game Bar,
+            // Dashboard, Hub, or Settings overlay so it never lingers behind/above the bar.
+            if className.contains("MenuBarExtra") || className.contains("Popover") {
+                logger.debug("Closing MenuBarExtra popover window before overlay summon")
+                window.orderOut(nil)
+                continue
+            }
+
+            if window is NSPanel {
+                continue
+            }
+
+            // Keep elevated full-screen Xbox stream windows visible behind the floating Game Bar.
+            if window.level.rawValue >= NSWindow.Level.mainMenu.rawValue {
                 continue
             }
 

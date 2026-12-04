@@ -29,6 +29,7 @@ private extension Array where Element == TriggerEngineOutput {
 @Suite("Curated Fallback Chord Tests")
 struct FallbackChordTests {
     private static let activePresets: [FallbackChordPreset] = [
+        .lbRbViewMenu,
         .viewMenu,
         .lbRbView,
         .lbRbMenu,

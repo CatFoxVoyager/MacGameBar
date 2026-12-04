@@ -14,6 +14,8 @@ VERSION=""
 BUILD_NUMBER=""
 APP_PATH=""
 ADHOC=false
+LOCAL_SIGN=false
+LOCAL_SIGN_IDENTITY="${MACGAMEBAR_LOCAL_SIGN_IDENTITY:-MacGameBar Local Dev}"
 SIGN_IDENTITY="${MACGAMEBAR_DEVELOPER_ID:-}"
 SKIP_NOTARIZE=false
 NOTARY_PROFILE="${MACGAMEBAR_NOTARY_PROFILE:-}"
@@ -48,6 +50,9 @@ Options:
   --build-number NUM          Bundle build number (default: CFBundleVersion from App/Info.plist)
   --app-path PATH             Use an existing pre-built MacGameBar.app (e.g. from xcodebuild)
   --adhoc                     Sign ad-hoc (-) for local verification or unsigned prereleases
+  --local-sign                Sign with a stable local Keychain certificate (default: "MacGameBar Local Dev",
+                              override via MACGAMEBAR_LOCAL_SIGN_IDENTITY) so macOS TCC Input Monitoring
+                              and Accessibility permissions survive rebuilds; falls back to ad-hoc if missing
   --sign-identity IDENTITY    Developer ID Application signing identity (or MACGAMEBAR_DEVELOPER_ID)
   --skip-notarize             Skip xcrun notarytool submission and stapler stapling
   --notary-profile PROFILE    Keychain profile for xcrun notarytool submit --keychain-profile
@@ -85,6 +90,11 @@ while [[ $# -gt 0 ]]; do
             ;;
         --adhoc)
             ADHOC=true
+            shift
+            ;;
+        --local-sign)
+            LOCAL_SIGN=true
+            SKIP_NOTARIZE=true
             shift
             ;;
         --sign-identity)
@@ -146,8 +156,19 @@ if [[ ! "$GITHUB_REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
     exit 1
 fi
 
+if [[ "$LOCAL_SIGN" == "true" ]]; then
+    if security find-identity -v -p codesigning 2>/dev/null | grep -Fq "\"${LOCAL_SIGN_IDENTITY}\""; then
+        SIGN_IDENTITY="$LOCAL_SIGN_IDENTITY"
+        echo "Detected local Keychain signing identity '${SIGN_IDENTITY}' (preserves macOS TCC permissions across rebuilds)."
+    else
+        echo "WARNING: Local Keychain identity '${LOCAL_SIGN_IDENTITY}' not found; falling back to ad-hoc (-) signature." >&2
+        echo "TIP: Create a Code Signing certificate named '${LOCAL_SIGN_IDENTITY}' in Keychain Access to keep TCC permissions across updates." >&2
+        ADHOC=true
+    fi
+fi
+
 if [[ "$ADHOC" != "true" && -z "$SIGN_IDENTITY" ]]; then
-    echo "Error: Developer ID signing identity is required unless --adhoc is passed." >&2
+    echo "Error: Developer ID signing identity is required unless --adhoc or --local-sign is passed." >&2
     echo "Provide --sign-identity \"Developer ID Application: ...\" or set MACGAMEBAR_DEVELOPER_ID." >&2
     exit 1
 fi
@@ -210,6 +231,19 @@ if [[ "$ADHOC" == "true" ]]; then
         codesign --force --options runtime \
             --entitlements "$ENTITLEMENTS" \
             --sign "-" \
+            "$APP_BUNDLE"
+    fi
+elif [[ "$LOCAL_SIGN" == "true" ]]; then
+    echo "Signing MacGameBar.app with stable local certificate '${SIGN_IDENTITY}'..."
+    if [[ -d "$APP_BUNDLE/Contents/Frameworks" ]]; then
+        codesign --force --deep --options runtime \
+            --entitlements "$ENTITLEMENTS" \
+            --sign "$SIGN_IDENTITY" \
+            "$APP_BUNDLE"
+    else
+        codesign --force --options runtime \
+            --entitlements "$ENTITLEMENTS" \
+            --sign "$SIGN_IDENTITY" \
             "$APP_BUNDLE"
     fi
 else

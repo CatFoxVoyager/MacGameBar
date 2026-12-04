@@ -760,9 +760,12 @@ public final class AgentCoordinator {
     }
 
     public func previewXboxGuideHint() {
+        let summonHint = settings.fallbackChordPreset == .disabled
+            ? "Hold Guide"
+            : settings.fallbackChordPreset.displayName
         feedbackService.presentHintBanner(
-            title: "Xbox Stream Controls",
-            subtitle: "Short Guide: Xbox Dashboard  •  Hold Guide or View + Menu: MacGameBar",
+            title: "In-Game Controls",
+            subtitle: "Guide: Game / Xbox Dashboard  •  \(summonHint): MacGameBar",
             durationSeconds: 4.5
         )
     }
@@ -1310,20 +1313,26 @@ public final class AgentCoordinator {
             case .trigger(let event):
                 let attributed = attributeTriggerEvent(event)
                 recordDiagnosticTrigger(attributed)
+                let hasActiveGame = activeXboxStream != nil || !activeSessions.isEmpty
+                let chordEnabled = settings.fallbackChordPreset != .disabled
                 let decision = GuideArbitrationPolicy.decide(
                     triggerKind: attributed.kind,
                     overlayPresentation: appStateMachine.presentation,
-                    activeXboxStream: activeXboxStream
+                    activeXboxStream: activeXboxStream,
+                    hasActiveGameSession: hasActiveGame,
+                    fallbackChordEnabled: chordEnabled
                 )
                 if decision == .passThroughToXboxStream {
                     logger.debug(
-                        "Guide arbitration passed short Guide press through to active Xbox stream (\(self.activeXboxStream?.mode.displayName ?? "Xbox", privacy: .public))"
+                        "Guide arbitration passed Guide press through to active game/stream (combo=\(self.settings.fallbackChordPreset.displayName, privacy: .public))"
                     )
                 }
                 let appEffects = appStateMachine.handleTrigger(
                     attributed,
                     at: clock.now,
-                    activeXboxStream: activeXboxStream
+                    activeXboxStream: activeXboxStream,
+                    hasActiveGameSession: hasActiveGame,
+                    fallbackChordEnabled: chordEnabled
                 )
                 processAppEffects(appEffects)
 

@@ -64,12 +64,16 @@ public struct AppStateMachine: Sendable {
     public mutating func handleTrigger(
         _ event: TriggerEvent,
         at now: TimeInterval,
-        activeXboxStream: XboxActiveStreamSession? = nil
+        activeXboxStream: XboxActiveStreamSession? = nil,
+        hasActiveGameSession: Bool = false,
+        fallbackChordEnabled: Bool = true
     ) -> [AppEffect] {
         switch GuideArbitrationPolicy.decide(
             triggerKind: event.kind,
             overlayPresentation: presentation,
-            activeXboxStream: activeXboxStream
+            activeXboxStream: activeXboxStream,
+            hasActiveGameSession: hasActiveGameSession,
+            fallbackChordEnabled: fallbackChordEnabled
         ) {
         case .dismissOverlay:
             return dismissOverlay(at: now)

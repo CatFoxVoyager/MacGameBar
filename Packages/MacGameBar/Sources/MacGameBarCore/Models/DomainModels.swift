@@ -110,13 +110,14 @@ public enum ChordButton: String, Hashable, CaseIterable, Sendable, Codable {
 }
 
 public enum FallbackChordPreset: String, CaseIterable, Identifiable, Sendable, Codable {
+    case lbRbViewMenu
     case viewMenu
     case lbRbView
     case lbRbMenu
     case menuL3
     case disabled
 
-    public static let defaultPreset: FallbackChordPreset = .viewMenu
+    public static let defaultPreset: FallbackChordPreset = .lbRbViewMenu
 
     public var id: String {
         rawValue
@@ -124,6 +125,8 @@ public enum FallbackChordPreset: String, CaseIterable, Identifiable, Sendable, C
 
     public var requiredButtons: Set<ChordButton> {
         switch self {
+        case .lbRbViewMenu:
+            return [.leftShoulder, .rightShoulder, .view, .menu]
         case .viewMenu:
             return [.view, .menu]
         case .lbRbView:
@@ -139,6 +142,8 @@ public enum FallbackChordPreset: String, CaseIterable, Identifiable, Sendable, C
 
     public var displayName: String {
         switch self {
+        case .lbRbViewMenu:
+            return "LB + RB + View + Menu (Moonlight)"
         case .viewMenu:
             return "View + Menu"
         case .lbRbView:
@@ -157,7 +162,7 @@ public enum FallbackChordPreset: String, CaseIterable, Identifiable, Sendable, C
            let parsed = FallbackChordPreset(rawValue: rawValue) {
             self = parsed
         } else {
-            self = .viewMenu
+            self = .defaultPreset
         }
     }
 }

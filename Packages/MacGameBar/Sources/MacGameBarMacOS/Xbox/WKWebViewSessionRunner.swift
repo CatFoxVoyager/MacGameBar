@@ -203,10 +203,10 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
     private static let desktopSafariUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Safari/605.1.15"
 
-    /// Covers both Dock (.dock = 20) and menu bar (.mainMenu = 24) even in `.accessory` (`LSUIElement`)
-    /// agent mode, while remaining strictly beneath `GameOverlayPanel` (`.statusBar` = 25 / `.screenSaver` = 1000).
-    private static let activeFullScreenLevel: NSWindow.Level = .mainMenu
-    private static let popupWindowLevel: NSWindow.Level = .statusBar
+    /// Strictly above Dock (.dock = 20), macOS menu bar (.mainMenu = 24), and menu bar status items
+    /// (.statusBar = 25), while remaining strictly beneath `GameOverlayPanel` (`statusBar + 5` = 30 / `.screenSaver`).
+    private static let activeFullScreenLevel = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+    private static let popupWindowLevel = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
 
     private let logger = Logger(
         subsystem: "com.macgamebar.MacGameBar",
@@ -308,6 +308,7 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
 
         applyTrueFullScreenFrame()
         streamWindow.level = Self.activeFullScreenLevel
+        NSApp.presentationOptions = [.hideMenuBar, .hideDock]
         NSApp.activate()
         streamWindow.makeKeyAndOrderFront(nil)
         streamWindow.makeFirstResponder(primaryWebView)
@@ -321,6 +322,7 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
         guard !isClosed else { return false }
         applyTrueFullScreenFrame()
         streamWindow.level = Self.activeFullScreenLevel
+        NSApp.presentationOptions = [.hideMenuBar, .hideDock]
         NSApp.activate()
         streamWindow.makeKeyAndOrderFront(nil)
         streamWindow.makeFirstResponder(primaryWebView)
@@ -341,6 +343,7 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
         primaryWebView.uiDelegate = nil
         streamWindow.delegate = nil
         streamWindow.level = .normal
+        NSApp.presentationOptions = []
         streamWindow.close()
         notifyExitIfNeeded()
     }
@@ -461,6 +464,7 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
             closeAllPopupWindows()
             primaryWebView.stopLoading()
             streamWindow.level = .normal
+            NSApp.presentationOptions = []
             notifyExitIfNeeded()
             return
         }
@@ -494,6 +498,7 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
                 guard let self, !self.isClosed else { return }
                 // Yield window level when the user switches to another macOS app so the stream never blocks it.
                 self.streamWindow.level = .normal
+                NSApp.presentationOptions = []
             }
         }
 
@@ -506,6 +511,7 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
                 guard let self, !self.isClosed, self.streamWindow.isVisible else { return }
                 self.applyTrueFullScreenFrame()
                 self.streamWindow.level = Self.activeFullScreenLevel
+                NSApp.presentationOptions = [.hideMenuBar, .hideDock]
             }
         }
 

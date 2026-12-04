@@ -6,6 +6,7 @@ import MacGameBarMacOS
 public struct MenuBarPopoverView: View {
     public let coordinator: AgentCoordinator
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.dismiss) private var dismiss
 
     public init(coordinator: AgentCoordinator) {
         self.coordinator = coordinator
@@ -42,6 +43,11 @@ public struct MenuBarPopoverView: View {
         .tint(DesignTokens.accent)
         .onAppear {
             coordinator.refreshSystemStatuses()
+        }
+        .onChange(of: coordinator.isOverlayVisible) { _, isVisible in
+            if isVisible {
+                dismiss()
+            }
         }
     }
 
@@ -80,6 +86,10 @@ public struct MenuBarPopoverView: View {
 
     private var overlayQuickActionSection: some View {
         Button {
+            let willShow = !coordinator.isOverlayVisible
+            if willShow {
+                dismiss()
+            }
             coordinator.toggleOverlay()
         } label: {
             Label(
@@ -264,6 +274,7 @@ public struct MenuBarPopoverView: View {
     private var footerSection: some View {
         VStack(spacing: 8) {
             Button {
+                dismiss()
                 coordinator.openOnboardingWizard()
             } label: {
                 HStack(spacing: 6) {
@@ -283,6 +294,7 @@ public struct MenuBarPopoverView: View {
 
             HStack {
                 Button("Settings…") {
+                    dismiss()
                     NSApp.activate()
                     openSettings()
                 }

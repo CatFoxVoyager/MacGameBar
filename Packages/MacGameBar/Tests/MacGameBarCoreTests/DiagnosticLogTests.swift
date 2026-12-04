@@ -78,17 +78,19 @@ struct DiagnosticLogTests {
     @Test("AgentSettings default values are safe and opt-in diagnostic feedback starts OFF")
     func defaultAgentSettingsValues() {
         let settings = AgentSettings.default
-        #expect(settings.fallbackChordPreset == .viewMenu)
+        #expect(settings.fallbackChordPreset == .lbRbViewMenu)
         #expect(settings.diagnosticSoundEnabled == false)
         #expect(settings.diagnosticBannerEnabled == false)
     }
 
-    @Test("Unknown or corrupted persisted FallbackChordPreset strings fall back safely to viewMenu")
-    func invalidPersistedChordPresetFallsBackToViewMenu() {
-        #expect(FallbackChordPreset(persistedRawValue: nil) == .viewMenu)
-        #expect(FallbackChordPreset(persistedRawValue: "") == .viewMenu)
-        #expect(FallbackChordPreset(persistedRawValue: "aPlusB") == .viewMenu)
-        #expect(FallbackChordPreset(persistedRawValue: "VIEW_MENU") == .viewMenu)
+    @Test("Unknown or corrupted persisted FallbackChordPreset strings fall back safely to Moonlight combo")
+    func invalidPersistedChordPresetFallsBackToMoonlightCombo() {
+        #expect(FallbackChordPreset(persistedRawValue: nil) == .lbRbViewMenu)
+        #expect(FallbackChordPreset(persistedRawValue: "") == .lbRbViewMenu)
+        #expect(FallbackChordPreset(persistedRawValue: "aPlusB") == .lbRbViewMenu)
+        #expect(FallbackChordPreset(persistedRawValue: "VIEW_MENU") == .lbRbViewMenu)
+        #expect(FallbackChordPreset(persistedRawValue: "lbRbViewMenu") == .lbRbViewMenu)
+        #expect(FallbackChordPreset(persistedRawValue: "viewMenu") == .viewMenu)
         #expect(FallbackChordPreset(persistedRawValue: "lbRbView") == .lbRbView)
         #expect(FallbackChordPreset(persistedRawValue: "lbRbMenu") == .lbRbMenu)
         #expect(FallbackChordPreset(persistedRawValue: "menuL3") == .menuL3)

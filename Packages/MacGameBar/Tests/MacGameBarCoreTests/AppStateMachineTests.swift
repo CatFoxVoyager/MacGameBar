@@ -196,7 +196,7 @@ struct AppStateMachineTests {
         #expect(defaults.uiAudioFeedbackEnabled == true)
         #expect(defaults.hapticFeedbackEnabled == true)
         #expect(defaults.elevatedOverlayLevel == false)
-        #expect(defaults.fallbackChordPreset == .viewMenu)
+        #expect(defaults.fallbackChordPreset == .lbRbViewMenu)
         #expect(defaults.diagnosticSoundEnabled == false)
         #expect(defaults.diagnosticBannerEnabled == false)
 

@@ -3,6 +3,10 @@ import Foundation
 
 @MainActor
 public final class GameOverlayPanel: NSPanel {
+    /// Default level sits strictly above macOS status bar (.statusBar = 25) and full-screen WebKit
+    /// Xbox stream windows (statusBar + 1 / + 2) so the Game Bar always floats cleanly on top.
+    private static let defaultOverlayLevel = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 5)
+
     public var onCancelPressed: (() -> Void)?
 
     public init(contentRect: NSRect) {
@@ -26,7 +30,7 @@ public final class GameOverlayPanel: NSPanel {
             .stationary,
             .ignoresCycle
         ]
-        level = .statusBar
+        level = Self.defaultOverlayLevel
     }
 
     public override var canBecomeKey: Bool {
@@ -38,7 +42,7 @@ public final class GameOverlayPanel: NSPanel {
     }
 
     public func setElevatedLevel(_ elevated: Bool) {
-        level = elevated ? .screenSaver : .statusBar
+        level = elevated ? .screenSaver : Self.defaultOverlayLevel
     }
 
     public override func cancelOperation(_ sender: Any?) {

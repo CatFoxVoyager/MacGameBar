@@ -76,7 +76,7 @@ public struct SettingsView: View {
                     .controlSize(.small)
                 }
 
-                Text("Displays a brief non-activating banner when entering Xbox Play reminding you that short Guide opens the Xbox Dashboard while Hold Guide or View + Menu summons MacGameBar.")
+                Text("Displays a brief non-activating banner when entering a game reminding you that the Xbox Guide button passes through to the game while \(coordinator.settings.fallbackChordPreset.displayName) summons MacGameBar.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -142,14 +142,14 @@ public struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Fallback Trigger Chord") {
-                Picker("Fallback Chord", selection: fallbackChordBinding) {
+            Section("In-Game Trigger Combo") {
+                Picker("In-Game / Fallback Combo", selection: fallbackChordBinding) {
                     ForEach(FallbackChordPreset.allCases) { preset in
                         Text(preset.displayName).tag(preset)
                     }
                 }
 
-                Text("Hold the selected buttons simultaneously for ~250 ms to trigger MacGameBar. Works even when macOS or Steam intercepts the Xbox Guide button.")
+                Text("Hold the selected buttons simultaneously for ~250 ms to open MacGameBar during an active game (Xbox Cloud, Remote Play, or Steam). Outside of games, the Xbox Guide button opens MacGameBar directly.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

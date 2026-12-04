@@ -54,7 +54,7 @@ public struct AgentSettings: Equatable, Sendable {
     public static let `default` = AgentSettings()
 
     public init(
-        fallbackChordPreset: FallbackChordPreset = .viewMenu,
+        fallbackChordPreset: FallbackChordPreset = .defaultPreset,
         diagnosticSoundEnabled: Bool = false,
         diagnosticBannerEnabled: Bool = false,
         uiAudioFeedbackEnabled: Bool = true,
