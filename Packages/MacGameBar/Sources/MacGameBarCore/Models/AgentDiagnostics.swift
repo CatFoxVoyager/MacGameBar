@@ -59,7 +59,7 @@ public struct AgentSettings: Equatable, Sendable {
         uiAudioFeedbackEnabled: Bool = true,
         hapticFeedbackEnabled: Bool = true,
         elevatedOverlayLevel: Bool = false,
-        xboxBackendKind: XboxStreamingBackendKind = .auto,
+        xboxBackendKind: XboxStreamingBackendKind = .wkWebView,
         showXboxGuideHint: Bool = true,
         hasCompletedOnboarding: Bool = false,
         macOSConflictAcknowledged: Bool = false,

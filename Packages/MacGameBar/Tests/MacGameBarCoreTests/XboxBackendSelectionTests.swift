@@ -145,7 +145,7 @@ struct XboxBackendSelectionTests {
         #expect(missing.fallbackReason?.isEmpty == false)
     }
 
-    @Test("XboxStreamingBackendKind persisted raw value decoding round-trips all cases and defaults unknown to auto")
+    @Test("XboxStreamingBackendKind persisted raw value decoding round-trips all cases and defaults unknown to wkWebView")
     func persistedRawValueDecoding() {
         for kind in XboxStreamingBackendKind.allCases {
             #expect(XboxStreamingBackendKind(persistedRawValue: kind.rawValue) == kind)
@@ -154,8 +154,8 @@ struct XboxBackendSelectionTests {
             #expect(!kind.shortBadgeLabel.isEmpty)
         }
 
-        #expect(XboxStreamingBackendKind(persistedRawValue: nil) == .auto)
-        #expect(XboxStreamingBackendKind(persistedRawValue: "") == .auto)
-        #expect(XboxStreamingBackendKind(persistedRawValue: "unknownBackend") == .auto)
+        #expect(XboxStreamingBackendKind(persistedRawValue: nil) == .wkWebView)
+        #expect(XboxStreamingBackendKind(persistedRawValue: "") == .wkWebView)
+        #expect(XboxStreamingBackendKind(persistedRawValue: "unknownBackend") == .wkWebView)
     }
 }

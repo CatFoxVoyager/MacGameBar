@@ -25,6 +25,8 @@ struct XboxDomainPolicyTests {
             "https://www.xbox.com/remoteplay",
             "https://WWW.XBOX.COM/en-US/play",
             "https://www.xbox.com./play",
+            "https://sisu.xboxlive.com/connect/XboxLive/",
+            "https://xhome.gssv-play-prod.xboxlive.com/v5/sessions/home/play",
             "https://microsoft.com",
             "https://account.microsoft.com/devices",
             "https://live.com",
@@ -73,10 +75,10 @@ struct XboxDomainPolicyTests {
         #expect(XboxAllowedDomainPolicy.isAllowedURL(aboutBlank, allowAboutBlank: true))
     }
 
-    @Test("AgentSettings defaults xboxBackendKind to auto and showXboxGuideHint to true while preserving RemotePlayDiagnosticState helpers")
+    @Test("AgentSettings defaults xboxBackendKind to wkWebView and showXboxGuideHint to true while preserving RemotePlayDiagnosticState helpers")
     func agentSettingsDefaultsAndRemotePlayDiagnostics() {
         let settings = AgentSettings.default
-        #expect(settings.xboxBackendKind == .auto)
+        #expect(settings.xboxBackendKind == .wkWebView)
         #expect(settings.showXboxGuideHint == true)
 
         let idle = RemotePlayDiagnosticState.idle

@@ -51,9 +51,9 @@ public enum XboxStreamMode: String, Equatable, Hashable, CaseIterable, Identifia
 }
 
 public enum XboxStreamingBackendKind: String, Equatable, Hashable, CaseIterable, Identifiable, Sendable, Codable {
+    case wkWebView
     case auto
     case chromiumAppMode
-    case wkWebView
     case greenlightSidecar
 
     public var id: String {
@@ -62,12 +62,12 @@ public enum XboxStreamingBackendKind: String, Equatable, Hashable, CaseIterable,
 
     public var displayName: String {
         switch self {
+        case .wkWebView:
+            return "Built-in WebKit (Default)"
         case .auto:
-            return "Auto (Recommended)"
+            return "Auto (Edge/Chrome → WebKit)"
         case .chromiumAppMode:
             return "Chromium App Mode"
-        case .wkWebView:
-            return "Built-in WebKit"
         case .greenlightSidecar:
             return "Greenlight"
         }
@@ -75,12 +75,12 @@ public enum XboxStreamingBackendKind: String, Equatable, Hashable, CaseIterable,
 
     public var shortBadgeLabel: String {
         switch self {
+        case .wkWebView:
+            return "WebKit"
         case .auto:
             return "Auto"
         case .chromiumAppMode:
             return "Chromium"
-        case .wkWebView:
-            return "WebKit"
         case .greenlightSidecar:
             return "Greenlight"
         }
@@ -91,7 +91,7 @@ public enum XboxStreamingBackendKind: String, Equatable, Hashable, CaseIterable,
            let parsed = XboxStreamingBackendKind(rawValue: rawValue) {
             self = parsed
         } else {
-            self = .auto
+            self = .wkWebView
         }
     }
 }
@@ -385,11 +385,16 @@ public protocol XboxSessionRunning: Sendable {
 public enum XboxAllowedDomainPolicy: Sendable {
     public static let allowedRootDomains: [String] = [
         "xbox.com",
+        "xboxlive.com",
         "microsoft.com",
         "live.com",
+        "live.net",
         "microsoftonline.com",
+        "microsoftonline-p.com",
         "msauth.net",
-        "msftauth.net"
+        "msftauth.net",
+        "msftidentity.com",
+        "msidentity.com"
     ]
 
     public static func isAllowedURL(_ url: URL, allowAboutBlank: Bool = false) -> Bool {
