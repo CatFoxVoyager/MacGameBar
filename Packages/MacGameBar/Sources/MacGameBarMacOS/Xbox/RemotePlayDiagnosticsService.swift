@@ -76,7 +76,7 @@ public final class RemotePlayDiagnosticsService: RemotePlayDiagnosing, Sendable 
     )
     private let timeoutSeconds: TimeInterval
 
-    public init(timeoutSeconds: TimeInterval = 2.5) {
+    public init(timeoutSeconds: TimeInterval = 1.2) {
         self.timeoutSeconds = max(0.5, timeoutSeconds)
     }
 
@@ -95,8 +95,24 @@ public final class RemotePlayDiagnosticsService: RemotePlayDiagnosing, Sendable 
                 box.installContinuation(continuation)
 
                 let timeoutWorkItem = DispatchWorkItem {
-                    logger.info("Local Network probe reached \(timeoutSeconds, privacy: .public)s timeout")
-                    box.complete(with: .defaultConsoleUnreachable())
+                    // Reaching timeout without a macOS policy-denied (-65570 / EPERM) error
+                    // does NOT mean the Xbox is unreachable: xbox.com/remoteplay wakes and
+                    // connects to consoles via Xbox Live cloud signaling + WebRTC ICE even
+                    // when Bonjour browsing does not emit .ready within the preflight window.
+                    logger.info("Local Network probe completed \(timeoutSeconds, privacy: .public)s preflight without policy denial")
+                    if forLaunch {
+                        box.complete(
+                            with: .wakingConsole(
+                                detail: "Connecting to Xbox Remote Play via xbox.com/remoteplay…"
+                            )
+                        )
+                    } else {
+                        box.complete(
+                            with: .ready(
+                                detail: "No macOS Local Network block detected. Ready for Xbox Remote Play."
+                            )
+                        )
+                    }
                 }
 
                 box.attach(browser: browser, timeoutWorkItem: timeoutWorkItem)

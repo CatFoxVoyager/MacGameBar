@@ -803,12 +803,12 @@ public final class AgentCoordinator {
                 let probeResult = await diagnostics.probeLocalNetwork(forLaunch: true)
                 guard !Task.isCancelled, self.launchGeneration == generation else { return }
 
-                if probeResult.isBlockingError {
+                if case .localNetworkPermissionDenied = probeResult {
                     self.launchGeneration &+= 1
                     self.launchTask = nil
                     self.launchProgress = .idle
                     self.remotePlayDiagnosticState = probeResult
-                    self.logger.warning("Paused Xbox Remote Play launch due to LAN diagnostic state: \(probeResult.headline, privacy: .public)")
+                    self.logger.warning("Paused Xbox Remote Play launch due to macOS Local Network permission denial: \(probeResult.headline, privacy: .public)")
                     return
                 }
 
