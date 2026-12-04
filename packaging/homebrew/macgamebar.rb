@@ -6,10 +6,10 @@ cask "macgamebar" do
   # when publishing a tagged GitHub Release.
   sha256 :no_check
 
-  url "https://github.com/macgamebar/macgamebar/releases/download/v#{version}/MacGameBar-#{version}-#{arch}.dmg"
+  url "https://github.com/CatFoxVoyager/MacGameBar/releases/download/v#{version}/MacGameBar-#{version}-#{arch}.dmg"
   name "MacGameBar"
   desc "Controller-driven macOS Game Bar overlay for Xbox Play and Steam"
-  homepage "https://github.com/macgamebar/macgamebar"
+  homepage "https://github.com/CatFoxVoyager/MacGameBar"
 
   depends_on macos: ">= :sequoia"
 

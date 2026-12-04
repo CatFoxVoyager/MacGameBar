@@ -17,7 +17,7 @@ ADHOC=false
 SIGN_IDENTITY="${MACGAMEBAR_DEVELOPER_ID:-}"
 SKIP_NOTARIZE=false
 NOTARY_PROFILE="${MACGAMEBAR_NOTARY_PROFILE:-}"
-GITHUB_REPO="${MACGAMEBAR_GITHUB_REPO:-macgamebar/macgamebar}"
+GITHUB_REPO="${MACGAMEBAR_GITHUB_REPO:-CatFoxVoyager/MacGameBar}"
 SPARKLE_ED_KEY_FILE=""
 
 STAGING_DIR=""
@@ -52,7 +52,7 @@ Options:
   --skip-notarize             Skip xcrun notarytool submission and stapler stapling
   --notary-profile PROFILE    Keychain profile for xcrun notarytool submit --keychain-profile
                               (otherwise uses APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD env vars)
-  --github-repo OWNER/REPO    GitHub repository for appcast enclosure URL (default: macgamebar/macgamebar)
+  --github-repo OWNER/REPO    GitHub repository for appcast enclosure URL (default: CatFoxVoyager/MacGameBar)
   --sparkle-ed-key-file PATH  Path to Sparkle EdDSA private key file for sign_update (never echoed)
   -h, --help                  Show this help message
 EOF

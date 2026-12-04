@@ -140,7 +140,7 @@ struct LoginItemCoordinatorTests {
 
     @Test("ApplicationInstallLocation distinguishes /Applications and ~/Applications from dist builds")
     func installLocationDetectionForLoginItems() {
-        let home = "/Users/jeremiedufault"
+        let home = "/Users/player"
         #expect(
             ApplicationInstallLocation.isInstalledInApplications(
                 bundlePath: "/Applications/MacGameBar.app",

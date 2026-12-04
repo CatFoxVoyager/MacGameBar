@@ -7,7 +7,7 @@ import Sparkle
 #endif
 
 public final class UpdateService: UpdateChecking, @unchecked Sendable {
-    public static let releasesURL = URL(string: "https://github.com/macgamebar/macgamebar/releases")
+    public static let releasesURL = URL(string: "https://github.com/CatFoxVoyager/MacGameBar/releases")
 
     private let logger = Logger(
         subsystem: "com.macgamebar.MacGameBar",

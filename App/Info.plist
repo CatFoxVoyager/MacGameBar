@@ -33,7 +33,7 @@
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>SUFeedURL</key>
-    <string>https://github.com/macgamebar/macgamebar/releases/latest/download/appcast.xml</string>
+    <string>https://github.com/CatFoxVoyager/MacGameBar/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>REPLACE_WITH_SPARKLE_PUBLIC_ED25519_KEY</string>
 </dict>
