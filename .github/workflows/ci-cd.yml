@@ -1,10 +1,15 @@
-name: Version Bump & Release CD (macOS Apple Silicon)
+name: CI/CD (macOS Apple Silicon)
 
 on:
+  push:
+    branches: [main, master]
+    tags:
+      - "v*.*.*"
+  pull_request:
   workflow_dispatch:
     inputs:
       bump:
-        description: "Semantic version bump type"
+        description: "Release version bump (choose 'none' for CI verification only)"
         required: true
         default: "patch"
         type: choice
@@ -13,6 +18,7 @@ on:
           - minor
           - major
           - custom
+          - none
       custom_version:
         description: "Explicit X.Y.Z version (used only when bump=custom)"
         required: false
@@ -32,12 +38,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: bump-and-release
-  cancel-in-progress: false
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify-bump-and-release:
-    name: Verify, Bump Version & Publish Release (arm64)
+  ci-cd-arm64:
+    name: Build, Verify & Release (arm64)
     runs-on: macos-26
 
     steps:
@@ -45,14 +51,54 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Run Pre-Bump Repository & Unit Test Verification
+      - name: Determine Pipeline Mode
+        env:
+          INPUT_BUMP: ${{ inputs.bump }}
         run: |
           set -euo pipefail
-          chmod +x scripts/*.sh
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            if [[ "${INPUT_BUMP}" == "none" ]]; then
+              PIPELINE_MODE="ci"
+              IS_RELEASE="false"
+              SHOULD_BUMP="false"
+            else
+              PIPELINE_MODE="release-bump"
+              IS_RELEASE="true"
+              SHOULD_BUMP="true"
+            fi
+          elif [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            PIPELINE_MODE="release-tag"
+            IS_RELEASE="true"
+            SHOULD_BUMP="false"
+          else
+            PIPELINE_MODE="ci"
+            IS_RELEASE="false"
+            SHOULD_BUMP="false"
+          fi
+
+          if [[ "${IS_RELEASE}" == "true" ]]; then
+            XCODE_CONFIG="Release"
+          else
+            XCODE_CONFIG="Debug"
+          fi
+
+          {
+            echo "PIPELINE_MODE=${PIPELINE_MODE}"
+            echo "IS_RELEASE=${IS_RELEASE}"
+            echo "SHOULD_BUMP=${SHOULD_BUMP}"
+            echo "XCODE_CONFIG=${XCODE_CONFIG}"
+          } >> "${GITHUB_ENV}"
+
+          echo "Pipeline mode: ${PIPELINE_MODE} (release=${IS_RELEASE}, bump=${SHOULD_BUMP}, config=${XCODE_CONFIG})"
+
+      - name: Run Repository Hygiene & Core Unit Tests
+        run: |
+          set -euo pipefail
           ./scripts/verify-repo.sh
           swift test --package-path Packages/MacGameBar
 
       - name: Bump Semantic Version & Build Number
+        if: ${{ env.SHOULD_BUMP == 'true' }}
         env:
           INPUT_BUMP: ${{ inputs.bump }}
           INPUT_CUSTOM_VERSION: ${{ inputs.custom_version }}
@@ -78,19 +124,40 @@ jobs:
             exit 1
           fi
 
-          echo "RELEASE_VERSION=${NEW_VERSION}" >> "${GITHUB_ENV}"
-          echo "RELEASE_BUILD=${NEW_BUILD}" >> "${GITHUB_ENV}"
-          echo "RELEASE_TAG=${TAG_NAME}" >> "${GITHUB_ENV}"
+          {
+            echo "RELEASE_VERSION=${NEW_VERSION}"
+            echo "RELEASE_BUILD=${NEW_BUILD}"
+            echo "RELEASE_TAG=${TAG_NAME}"
+          } >> "${GITHUB_ENV}"
+
           echo "Bumped version to ${NEW_VERSION} (build ${NEW_BUILD}, tag ${TAG_NAME})"
 
-      - name: Verify SwiftPM CLT App Assembly & Unit Tests Post-Bump
+      - name: Resolve Tag Release Version
+        if: ${{ env.PIPELINE_MODE == 'release-tag' }}
         run: |
           set -euo pipefail
-          swift test --package-path Packages/MacGameBar
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "${TAG_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Error: Invalid release tag version '${TAG_VERSION}'" >&2
+            exit 1
+          fi
+          BUILD_NUM="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' App/Info.plist)"
+
+          {
+            echo "RELEASE_VERSION=${TAG_VERSION}"
+            echo "RELEASE_BUILD=${BUILD_NUM}"
+            echo "RELEASE_TAG=${GITHUB_REF_NAME}"
+          } >> "${GITHUB_ENV}"
+
+          echo "Resolved tag release: ${TAG_VERSION} (build ${BUILD_NUM}, tag ${GITHUB_REF_NAME})"
+
+      - name: Verify SwiftPM CLT App Build & Assembly
+        run: |
+          set -euo pipefail
           ./scripts/dev-run.sh --build-only --adhoc
           codesign --verify --verbose=2 dist/MacGameBar.app
 
-      - name: Install XcodeGen & Build Release App Target (arm64)
+      - name: Install XcodeGen & Build Xcode App Target (arm64)
         run: |
           set -euo pipefail
           brew install xcodegen
@@ -98,14 +165,31 @@ jobs:
           xcodebuild \
             -project MacGameBar.xcodeproj \
             -scheme MacGameBar \
-            -configuration Release \
+            -configuration "${XCODE_CONFIG}" \
             -arch arm64 \
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
             build
 
+      - name: Package CI App Artifact
+        if: ${{ env.IS_RELEASE != 'true' }}
+        run: |
+          set -euo pipefail
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/DerivedData/Build/Products/Debug/MacGameBar.app \
+            build/MacGameBar-arm64.app.zip
+
+      - name: Upload CI App Artifact
+        if: ${{ env.IS_RELEASE != 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacGameBar-arm64-app
+          path: build/MacGameBar-arm64.app.zip
+          retention-days: 14
+
       - name: Sign, Optionally Notarize & Package Release DMG
+        if: ${{ env.IS_RELEASE == 'true' }}
         env:
           DEVELOPER_ID_CERT_P12: ${{ secrets.DEVELOPER_ID_CERT_P12 }}
           DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
@@ -170,12 +254,13 @@ jobs:
           fi
 
       - name: Clean Up Temporary Signing Keychain
-        if: always()
+        if: ${{ always() && env.IS_RELEASE == 'true' }}
         run: |
           security delete-keychain "${RUNNER_TEMP}/macgamebar-signing.keychain-db" 2>/dev/null || true
           rm -f "${RUNNER_TEMP}/developer-id.p12"
 
       - name: Verify Release DMG, Checksums & Appcast
+        if: ${{ env.IS_RELEASE == 'true' }}
         run: |
           set -euo pipefail
           DMG_FILE="dist/MacGameBar-${RELEASE_VERSION}-arm64.dmg"
@@ -185,6 +270,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 dist/MacGameBar.app
 
       - name: Upload Release Build Artifacts
+        if: ${{ env.IS_RELEASE == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: MacGameBar-${{ env.RELEASE_VERSION }}-arm64-release
@@ -195,33 +281,48 @@ jobs:
           retention-days: 30
 
       - name: Commit Bump, Push Tag & Publish GitHub Release
-        if: ${{ inputs.dry_run != true }}
+        if: ${{ env.IS_RELEASE == 'true' && inputs.dry_run != true }}
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH_AS_LATEST: ${{ inputs.publish_as_latest }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [[ "${SHOULD_BUMP}" == "true" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add App/Info.plist project.yml packaging/homebrew/macgamebar.rb README.md
-          git commit -m "chore(release): bump version to ${RELEASE_VERSION} (build ${RELEASE_BUILD})"
+            git add App/Info.plist project.yml packaging/homebrew/macgamebar.rb README.md
+            git commit -m "chore(release): bump version to ${RELEASE_VERSION} (build ${RELEASE_BUILD})"
 
-          # Guard against concurrent pushes to main before pushing the version bump commit & tag.
-          git pull --rebase --autostash origin main
-          git tag -a "${RELEASE_TAG}" -m "MacGameBar ${RELEASE_TAG} (build ${RELEASE_BUILD})"
-          git push origin main "${RELEASE_TAG}"
-
-          DMG_FILE="dist/MacGameBar-${RELEASE_VERSION}-arm64.dmg"
-          RELEASE_FLAGS=(--title "MacGameBar ${RELEASE_TAG}" --generate-notes)
-          if [[ "${PUBLISH_AS_LATEST}" == "true" ]]; then
-            RELEASE_FLAGS+=(--latest)
-          else
-            RELEASE_FLAGS+=(--prerelease)
+            git pull --rebase --autostash origin main
+            git tag -a "${RELEASE_TAG}" -m "MacGameBar ${RELEASE_TAG} (build ${RELEASE_BUILD})"
+            git push origin main "${RELEASE_TAG}"
           fi
 
-          gh release create "${RELEASE_TAG}" \
-            "${DMG_FILE}" \
-            dist/SHA256SUMS.txt \
-            dist/appcast.xml \
-            "${RELEASE_FLAGS[@]}"
+          DMG_FILE="dist/MacGameBar-${RELEASE_VERSION}-arm64.dmg"
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" \
+              "${DMG_FILE}" \
+              dist/SHA256SUMS.txt \
+              dist/appcast.xml \
+              --clobber
+          else
+            RELEASE_FLAGS=(--title "MacGameBar ${RELEASE_TAG}" --generate-notes)
+            if [[ "${SHOULD_BUMP}" == "true" ]]; then
+              if [[ "${PUBLISH_AS_LATEST}" == "true" ]]; then
+                RELEASE_FLAGS+=(--latest)
+              else
+                RELEASE_FLAGS+=(--prerelease)
+              fi
+            elif [[ "${RELEASE_VERSION}" == *-* ]]; then
+              RELEASE_FLAGS+=(--prerelease)
+            else
+              RELEASE_FLAGS+=(--latest)
+            fi
+
+            gh release create "${RELEASE_TAG}" \
+              "${DMG_FILE}" \
+              dist/SHA256SUMS.txt \
+              dist/appcast.xml \
+              "${RELEASE_FLAGS[@]}"
+          fi

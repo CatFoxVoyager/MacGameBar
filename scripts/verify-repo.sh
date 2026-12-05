@@ -9,8 +9,10 @@ echo "=== 1. Validate Plists & Entitlements ==="
 plutil -lint App/Info.plist App/MacGameBar.entitlements
 
 echo "=== 2. Validate Shell Scripts ==="
-chmod +x scripts/*.sh
 for script in scripts/*.sh; do
+    if [[ ! -x "$script" ]]; then
+        chmod +x "$script"
+    fi
     bash -n "$script"
 done
 

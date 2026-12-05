@@ -218,15 +218,15 @@ export MACGAMEBAR_NOTARY_PROFILE="MacGameBarNotary"
 
 > **Security Note:** Never commit local signing keychains, `.p12` certificates, or private keys to Git. `--local-sign` reads strictly from your local machine (`~/.config/macgamebar/local-dev-signing/` or your macOS Keychain).
 
-Tagging `vX.Y.Z` automatically runs [.github/workflows/release.yml](.github/workflows/release.yml) on `macos-26` runners to test, archive, sign/notarize (when secrets are configured), and publish the DMG, checksums, and Sparkle appcast to GitHub Releases.
+A single unified GitHub Actions workflow ([.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml), 1 `macos-26` runner) handles everything:
 
-For a **one-click automated version bump + verification + release**, trigger [.github/workflows/bump-and-release.yml](.github/workflows/bump-and-release.yml) from the GitHub Actions tab or via CLI:
-
-```bash
-gh workflow run bump-and-release.yml -f bump=patch -f publish_as_latest=true
-```
-
-It runs `./scripts/verify-repo.sh` (plist/entitlements lint, shell/ruby/YAML lint, version-sync check, static architecture & secret guardrails), runs all Swift Testing unit tests, bumps `App/Info.plist`, `project.yml`, `packaging/homebrew/macgamebar.rb`, and `README.md`, builds and verifies the Release DMG, commits and tags `vX.Y.Z`, and publishes the GitHub Release.
+- **On `push` / PR:** runs `./scripts/verify-repo.sh` (plist/entitlements lint, shell/ruby/YAML lint, version-sync check, static architecture & secret guardrails), all Swift Testing unit tests, SwiftPM CLT bundle verification, and XcodeGen `.app` build.
+- **On manual dispatch (1-click version bump + release):**
+  ```bash
+  gh workflow run ci-cd.yml -f bump=patch -f publish_as_latest=true
+  ```
+  Automatically verifies the repo, bumps `App/Info.plist`, `project.yml`, `packaging/homebrew/macgamebar.rb`, and `README.md`, builds & verifies the Release DMG + `SHA256SUMS.txt` + `appcast.xml`, commits & tags `vX.Y.Z`, and publishes the GitHub Release.
+- **On manual `vX.Y.Z` tag push:** verifies, builds, packages, and publishes the GitHub Release directly.
 
 ---
 
