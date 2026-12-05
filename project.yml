@@ -21,12 +21,12 @@ targets:
         excludes:
           - "Info.plist"
           - "MacGameBar.entitlements"
-    info:
-      path: App/Info.plist
     entitlements:
       path: App/MacGameBar.entitlements
     settings:
       base:
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         PRODUCT_BUNDLE_IDENTIFIER: com.macgamebar.MacGameBar
         PRODUCT_NAME: MacGameBar
         MARKETING_VERSION: "0.3.1"

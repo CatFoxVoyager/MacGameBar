@@ -7,6 +7,10 @@ cd "$REPO_ROOT"
 
 echo "=== 1. Validate Plists & Entitlements ==="
 plutil -lint App/Info.plist App/MacGameBar.entitlements
+if ! grep -Fq "<key>LSUIElement</key>" App/Info.plist || ! grep -Fq "<key>CFBundleIconFile</key>" App/Info.plist; then
+    echo "ERROR: App/Info.plist is missing required LSUIElement or CFBundleIconFile keys." >&2
+    exit 1
+fi
 
 echo "=== 2. Validate Shell Scripts ==="
 for script in scripts/*.sh; do
