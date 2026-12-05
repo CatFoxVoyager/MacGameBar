@@ -45,4 +45,3 @@ targets:
         product: MacGameBarUI
       - package: Sparkle
         product: Sparkle
-        embed: true

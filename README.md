@@ -21,7 +21,7 @@ Pick up your Xbox controller, press the **Xbox Guide** button at any time, and s
 ## Visual Tour
 
 ### Ultra-Compact Floating Bar *(Windows Game Bar Style)*
-Press the Xbox Guide button during a game to summon a slim floating strip anchored at the top of your display — keeping **over 85% of your game visible** while giving you instant one-press access to active sessions, Xbox Cloud, Remote Play, Steam, your latest game, battery level, and clock.
+Press the **Xbox Guide** button outside a game (or **`LB + RB + View + Menu`** during a game) to summon a slim floating strip anchored at the top of your display — keeping **over 85% of your game visible** while giving you instant one-press access to active sessions, Xbox Cloud, Remote Play, Steam, your latest game, audio status, settings (`⚙`), battery level, and clock. The menu bar popover automatically closes the moment you enter the bar, dashboard, hub, or settings.
 
 ![MacGameBar Ultra-Compact Floating Bar](docs/screenshots/00-ultra-compact-bar.png)
 
@@ -60,9 +60,9 @@ Windows gamers have **Xbox Game Bar** (`Win + G` / Xbox Guide button) to manage 
 
 - **3-Tier Controller-First Overlay (`Y` / `B`) + 10-Foot TV Mode** — Starts as a sleek Windows-style **Ultra-Compact Floating Bar**, expands via **`Y`** into the **Compact Dashboard**, and expands again into the **10-Foot Full-Screen Library Hub** (with a dedicated **TV Mode** scaling typography, 4-column cover art, and focus rings for living-room viewing at 2–3 meters). Floats cleanly over native macOS Full-Screen Spaces and borderless Metal games via an auxiliary `NSPanel` with a `120ms` open/close input drain guard.
 - **In-Overlay Controller Settings & macOS Audio Controls** — Switch macOS audio output devices (HDMI TV, AirPods, Bluetooth headsets, speakers), adjust volume (`-5%` / `Mute` / `+5%`) via native CoreAudio, toggle TV Mode, switch Xbox backends, rescan Steam, or safely quit MacGameBar — all from the Hub's **`Settings`** tab without touching a mouse.
-- **Dual-Layer Xbox Guide & Fallback Chord Capture** — Combines Apple's `GameController` (`GCController`) with passive `IOKit` HID (`IOHIDManager`) over Bluetooth 5.x (Consumer Page `0x0C` / `0x0223`) and USB-C, deduplicated across sources with a configurable fallback chord (default **`View + Menu`**).
+- **Dual-Layer Xbox Guide & Moonlight-Style In-Game Combo** — Combines Apple's `GameController` (`GCController`) with passive `IOKit` HID (`IOHIDManager`) over Bluetooth 5.x (Consumer Page `0x0C` / `0x0223`) and USB-C, deduplicated across sources. Outside of games, the **Xbox Guide** button opens MacGameBar directly; inside any active game (Xbox Cloud, Remote Play, or Steam), Guide passes through to the game / Xbox Dashboard while holding **`LB + RB + View + Menu`** (Moonlight-style combo, customizable in Settings) summons MacGameBar.
 - **Automatic Multi-Drive Steam Discovery** — Pure-Swift VDF/ACF parser reads `libraryfolders.vdf`, `appmanifest_*.acf` (`StateFlags & 4`), and `localconfig.vdf` across internal and external drives, filters out non-game tools/runtimes, loads local `librarycache/` cover art (with CDN caching and matte architectural fallback), and launches Steam Big Picture or any title in one press.
-- **Xbox Cloud Gaming & Remote Play** — Launches true borderless full-screen `xbox.com/play` and `xbox.com/remoteplay` inside the built-in **WebKit** container by default (with persistent Microsoft sign-in & cookie vault across restarts), with optional **Chromium/Edge** (`--app --start-fullscreen --user-data-dir`) and **Greenlight** backends in Settings, macOS Local Network Privacy diagnostics, and **Context-Aware Guide Arbitration** (short Guide opens the in-stream Xbox Dashboard; long-press Guide or `View + Menu` summons MacGameBar).
+- **Xbox Cloud Gaming & Remote Play** — Launches true edge-to-edge full-screen `xbox.com/play` and `xbox.com/remoteplay` inside the built-in **WebKit** container by default (hiding both the macOS Menu Bar and Dock, with persistent Microsoft sign-in & cookie vault across restarts), with optional **Chromium/Edge** (`--app --start-fullscreen --user-data-dir`) and **Greenlight** backends in Settings and macOS Local Network Privacy diagnostics.
 - **Unified Active Sessions & Safe Quit Protection** — Tracks running Xbox streams and Steam games (native arm64, Rosetta 2, and Wine/CrossOver), switches focus in one press, gracefully terminates with a focus-trapped Force Quit escalation modal (defaulting to Cancel) while never killing `steam_osx` (protecting Steam Cloud sync), and automatically returns focus to MacGameBar when a game exits.
 - **Lightweight Native Background Agent** — Zero Electron, zero Chromium bundling, zero App Sandbox hacks. Pure Swift 6 + SwiftUI + AppKit (`LSUIElement`), ~2 MB app bundle, optional Launch at Login (`SMAppService.mainApp`), and automatic Bluetooth sleep/wake recovery.
 
@@ -119,7 +119,7 @@ On first launch, MacGameBar opens a **4-step Guided Setup Wizard** (re-openable 
    - **Accessibility (Recommended):** Enables optional `AXUIElement` fallback for focusing or closing stubborn full-screen game windows.
 3. **Guide Button Conflicts:**
    - **macOS Game Controllers:** Open **System Settings → Game Controllers → Controller Shortcuts** and disable the Home/Guide button shortcut so macOS does not hijack Guide presses for the Games app or Launchpad.
-   - **Steam Controller Chord:** In **Steam → Settings → Controller**, disable **Guide Button Focuses Steam** / Guide Button Chord if it conflicts. You can always summon MacGameBar with **`View + Menu`** regardless.
+   - **Steam Controller Chord:** In **Steam → Settings → Controller**, disable **Guide Button Focuses Steam** / Guide Button Chord if it conflicts. You can always summon MacGameBar with **`LB + RB + View + Menu`** regardless.
 4. **Launch at Login & Ready:** Toggle **Launch at Login** (`SMAppService.mainApp`), verify controller detection, and click **Finish Setup**.
 
 > **Headless / Dev Launches:** Set `MACGAMEBAR_SKIP_ONBOARDING=1` to skip automatic first-run wizard presentation.
@@ -130,16 +130,16 @@ On first launch, MacGameBar opens a **4-step Guided Setup Wizard** (re-openable 
 
 | Input | Context | Action |
 |-------|---------|--------|
-| **Xbox Guide** (Short Press) | Desktop / Steam game | Summon or dismiss MacGameBar overlay |
-| **Xbox Guide** (Short Press) | Active Xbox Cloud / Remote Play stream | Pass through to in-stream **Xbox Dashboard** |
-| **Xbox Guide** (Long Press, `≥ 500ms`) | Active Xbox stream or any screen | Summon or dismiss MacGameBar overlay |
-| **`View + Menu`** (Fallback Chord) | Any screen (including inside Xbox streams) | Summon or dismiss MacGameBar overlay |
+| **Xbox Guide** | Desktop / No active game | Summon MacGameBar overlay immediately |
+| **Xbox Guide** | Active game (Xbox Cloud, Remote Play, or Steam) | Pass through to the game / in-stream **Xbox Dashboard** |
+| **Xbox Guide** | Overlay visible | Dismiss MacGameBar overlay |
+| **`LB + RB + View + Menu`** *(Moonlight Combo)* | Any screen (including inside games & Xbox streams) | Summon or dismiss MacGameBar overlay *(customizable in Settings)* |
 | **D-Pad** / **Left Stick** | Overlay / Hub / Dialogs | Spatial focus navigation (cardinal lock + key repeat) |
-| **`A`** | Overlay / Hub / Dialogs | Launch game/stream, switch to active session, or confirm |
+| **`A`** | Overlay / Hub / Dialogs | Launch game/stream, switch to active session, toggle setting, or confirm |
 | **`B`** | Hub / Dashboard / Ultra-Compact / Modal | Close modal, step back (`Hub → Dashboard → Ultra-Compact`), or dismiss |
 | **`X`** | Active Session / Contextual item | Quit active session (graceful → Force Quit modal) or secondary action |
 | **`Y`** | Any visible overlay | Cycle presentation (`Ultra-Compact Bar → Compact Dashboard → Full-Screen Hub`) |
-| **`LB` / `RB`** | Compact Dashboard / Full-Screen Hub | Switch sections or library category tabs |
+| **`LB` / `RB`** | Compact Dashboard / Full-Screen Hub | Switch sections or library tabs (*Continue Playing*, *Steam*, *Xbox*, *Active*, *Settings*) |
 
 ---
 
@@ -149,14 +149,14 @@ MacGameBar uses a strict **3-layer Swift 6 architecture** inside `Packages/MacGa
 
 | Layer | Module | Responsibilities |
 |-------|--------|------------------|
-| **Domain Core** | `MacGameBarCore` | 100% Foundation-only, zero-dependency, `Sendable` value types, state machines, policies, VDF/ACF Steam parsers, focus navigation engine, Guide arbitration, session lifecycle engine, and onboarding policies. Tested headlessly with Swift Testing (**22 suites, 106 tests**). |
-| **macOS Adapters** | `MacGameBarMacOS` | AppKit (`NSPanel`, `NSWorkspace`, `NSRunningApplication`), `GameController`, passive `IOKit` HID, `WebKit`, `Network` (LAN diagnostics), `ApplicationServices` (`AXUIElement`), `ServiceManagement` (`SMAppService.mainApp`), `CoreHaptics`, and conditional `#if canImport(Sparkle)` `UpdateService`. |
-| **Couch UI** | `MacGameBarUI` | Obsidian Console design system (`DesignTokens`, `MacGameBarLogoView`, `CouchFocusRingModifier`) and SwiftUI `@Observable` views (`UltraCompactBarView`, `CompactOverlayView`, `FullScreenHubView`, `OnboardingWizardView`, `MenuBarPopoverView`, `SettingsView`) driven deterministically by `FocusNavigationEngine` (zero `@FocusState`). |
+| **Domain Core** | `MacGameBarCore` | 100% Foundation-only, zero-dependency, `Sendable` value types, state machines, policies, VDF/ACF Steam parsers, focus navigation engine, Guide arbitration, session lifecycle engine, system audio models, and onboarding policies. Tested headlessly with Swift Testing (**23 suites, 110 tests**). |
+| **macOS Adapters** | `MacGameBarMacOS` | AppKit (`NSPanel`, `NSWorkspace`, `NSRunningApplication`), `GameController`, passive `IOKit` HID, `WebKit` (true full-screen + persistent cookie vault), `CoreAudio` (`SystemAudioService`), `Network` (LAN diagnostics), `ApplicationServices` (`AXUIElement`), `ServiceManagement` (`SMAppService.mainApp`), `CoreHaptics`, and conditional `#if canImport(Sparkle)` `UpdateService`. |
+| **Couch UI** | `MacGameBarUI` | Obsidian Console design system (`DesignTokens`, `DesignMetrics`, `MacGameBarLogoView`, `CouchFocusRingModifier`) and SwiftUI `@Observable` views (`UltraCompactBarView`, `CompactOverlayView`, `FullScreenHubView`, `OverlaySettingsView`, `OnboardingWizardView`, `MenuBarPopoverView`, `SettingsView`) driven deterministically by `FocusNavigationEngine` (zero `@FocusState`). |
 
 ### Dual-Build Model (XcodeGen + Zero-Dependency SwiftPM CLT)
 
 - **`Packages/MacGameBar/Package.swift`** intentionally keeps **`dependencies: []`** so `swift test` and `./scripts/dev-run.sh` work fast and offline with Apple Command Line Tools alone (no full `Xcode.app` required).
-- **`project.yml`** (XcodeGen) generates `MacGameBar.xcodeproj` (gitignored) and embeds **Sparkle `2.10.1`** (`embed: true`) into Release `.app` bundles, automatically activating `SPUStandardUpdaterController` via `#if canImport(Sparkle)`.
+- **`project.yml`** (XcodeGen) generates `MacGameBar.xcodeproj` (gitignored) and links **Sparkle `2.10.1`** (automatically embedded as an XCFramework by Xcode) into Release `.app` bundles, activating `SPUStandardUpdaterController` via `#if canImport(Sparkle)`.
 
 ---
 
@@ -204,7 +204,10 @@ open MacGameBar.xcodeproj
 Maintainers can build a Release `arm64` `.app`, drag-to-Applications `.dmg`, `SHA256SUMS.txt`, and Sparkle `appcast.xml` via `scripts/release-dmg.sh`:
 
 ```bash
-# Local ad-hoc DMG smoke test (no Apple Developer account required)
+# Local DMG signed with your persistent local certificate (preserves macOS TCC permissions across rebuilds)
+./scripts/release-dmg.sh --version 0.1.0 --local-sign
+
+# Local ad-hoc DMG smoke test (no certificate or Apple Developer account required)
 ./scripts/release-dmg.sh --version 0.1.0 --adhoc --skip-notarize
 
 # Production signed + notarized release
@@ -212,6 +215,8 @@ export MACGAMEBAR_DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)"
 export MACGAMEBAR_NOTARY_PROFILE="MacGameBarNotary"
 ./scripts/release-dmg.sh --version 0.1.0 --github-repo CatFoxVoyager/MacGameBar
 ```
+
+> **Security Note:** Never commit local signing keychains, `.p12` certificates, or private keys to Git. `--local-sign` reads strictly from your local machine (`~/.config/macgamebar/local-dev-signing/` or your macOS Keychain).
 
 Tagging `vX.Y.Z` automatically runs [.github/workflows/release.yml](.github/workflows/release.yml) on `macos-26` runners to test, archive, sign/notarize (when secrets are configured), and publish the DMG, checksums, and Sparkle appcast to GitHub Releases.
 
