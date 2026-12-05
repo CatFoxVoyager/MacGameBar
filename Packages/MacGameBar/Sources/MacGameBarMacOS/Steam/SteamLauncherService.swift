@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Foundation
 import OSLog
 import MacGameBarCore
@@ -54,6 +55,7 @@ public final class SteamLauncherService: SteamLaunching, Sendable {
             }
 
             _ = await activateRunningSteamOnMainActor()
+            await promoteSteamBigPictureWindowToFullScreenIfTrusted()
             logger.info("Opened and activated Steam Big Picture (warm path)")
             return .idle
         }
@@ -66,13 +68,16 @@ public final class SteamLauncherService: SteamLaunching, Sendable {
             )
         )
 
-        let opened = await openURLOnMainActor(GameLaunchTarget.steamBigPictureURL)
-        guard opened else {
-            logger.error("NSWorkspace failed to launch steam://open/bigpicture on cold start")
-            return .failed(
-                targetTitle: targetTitle,
-                errorMessage: "macOS could not start Steam Big Picture."
-            )
+        let launchedViaGamepadUI = await launchSteamColdStartWithGamepadUIOnMainActor()
+        if !launchedViaGamepadUI {
+            let opened = await openURLOnMainActor(GameLaunchTarget.steamBigPictureURL)
+            guard opened else {
+                logger.error("NSWorkspace failed to launch steam://open/bigpicture on cold start")
+                return .failed(
+                    targetTitle: targetTitle,
+                    errorMessage: "macOS could not start Steam Big Picture."
+                )
+            }
         }
 
         let maxIterations = 48 // 12 seconds at 250ms per poll
@@ -100,6 +105,7 @@ public final class SteamLauncherService: SteamLaunching, Sendable {
                         )
                     )
                     _ = await activateRunningSteamOnMainActor()
+                    await promoteSteamBigPictureWindowToFullScreenIfTrusted()
                     try? await Task.sleep(for: .milliseconds(300))
                     logger.info("Cold-started and activated Steam Big Picture")
                     return .idle
@@ -110,6 +116,7 @@ public final class SteamLauncherService: SteamLaunching, Sendable {
         }
 
         if await activateRunningSteamOnMainActor() {
+            await promoteSteamBigPictureWindowToFullScreenIfTrusted()
             try? await Task.sleep(for: .milliseconds(300))
         }
         logger.notice("Steam Big Picture cold start exceeded 12s poll window; continuing while Steam initializes")
@@ -217,5 +224,88 @@ public final class SteamLauncherService: SteamLaunching, Sendable {
             return false
         }
         return runningApp.activate()
+    }
+
+    @MainActor
+    private func launchSteamColdStartWithGamepadUIOnMainActor() async -> Bool {
+        let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.steamBundleIdentifier)
+            ?? URL(fileURLWithPath: "/Applications/Steam.app")
+        guard FileManager.default.fileExists(atPath: appURL.path) else {
+            return false
+        }
+
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        config.arguments = ["-gamepadui"]
+
+        do {
+            _ = try await NSWorkspace.shared.openApplication(at: appURL, configuration: config)
+            return true
+        } catch {
+            logger.warning("Direct -gamepadui launch failed (\(error.localizedDescription, privacy: .public)); falling back to steam://open/bigpicture")
+            return false
+        }
+    }
+
+    private func promoteSteamBigPictureWindowToFullScreenIfTrusted() async {
+        // Poll briefly for Steam Big Picture window to finish initializing, then ensure AXFullScreen = true.
+        // Degrades cleanly to a no-op if Accessibility permission is not granted.
+        for _ in 0..<12 {
+            if Task.isCancelled { return }
+            let outcome = await tryPromoteSteamWindowOnMainActor()
+            if outcome {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+    }
+
+    @MainActor
+    private func tryPromoteSteamWindowOnMainActor() -> Bool {
+        guard AXIsProcessTrusted() else {
+            return true
+        }
+        guard let steamApp = NSRunningApplication.runningApplications(
+            withBundleIdentifier: Self.steamBundleIdentifier
+        ).first else {
+            return false
+        }
+
+        let appElement = AXUIElementCreateApplication(steamApp.processIdentifier)
+        var windowsRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &windowsRef) == .success,
+              let windows = windowsRef as? [AXUIElement],
+              !windows.isEmpty else {
+            return false
+        }
+
+        let preferredWindow = windows.first { window in
+            var titleRef: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &titleRef) == .success,
+                  let title = titleRef as? String else {
+                return false
+            }
+            return title.localizedCaseInsensitiveContains("Big Picture")
+        } ?? windows.first
+
+        guard let targetWindow = preferredWindow else {
+            return false
+        }
+
+        let fullScreenAttr = "AXFullScreen" as CFString
+        var fullScreenRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(targetWindow, fullScreenAttr, &fullScreenRef) == .success,
+           let isAlreadyFullScreen = fullScreenRef as? Bool {
+            if isAlreadyFullScreen {
+                return true
+            }
+            let status = AXUIElementSetAttributeValue(targetWindow, fullScreenAttr, kCFBooleanTrue)
+            if status == .success {
+                logger.info("Promoted Steam Big Picture window to native macOS full-screen via AXFullScreen")
+                return true
+            }
+        }
+
+        return false
     }
 }

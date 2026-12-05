@@ -70,6 +70,23 @@ public enum ControllerBatteryState: String, Equatable, Hashable, Sendable, Codab
     case full
 }
 
+public enum ControllerBatteryPolicy: Sendable {
+    /// Filters out Apple GameController's uninitialized/unsupported sentinel (`batteryLevel == 0.0`
+    /// with `batteryState == .unknown` / `-1`), which otherwise displays a misleading `0%` badge.
+    public static func resolvedLevel(
+        rawLevel: Float,
+        state: ControllerBatteryState
+    ) -> Float? {
+        if rawLevel < 0 {
+            return nil
+        }
+        if state == .unknown && rawLevel <= 0.001 {
+            return nil
+        }
+        return min(max(rawLevel, 0.0), 1.0)
+    }
+}
+
 public struct ControllerSnapshot: Identifiable, Equatable, Sendable {
     public let id: ControllerID
     public let name: String

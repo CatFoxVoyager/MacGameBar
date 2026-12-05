@@ -7,6 +7,7 @@ public protocol ControllerInputServing: Sendable {
     func start()
     func stop()
     func refreshHIDMonitoring()
+    func refreshControllerInventory()
     func setNavigationForwardingEnabled(_ enabled: Bool)
 }
 
@@ -16,6 +17,8 @@ public extension ControllerInputServing {
             continuation.finish()
         }
     }
+
+    func refreshControllerInventory() {}
 
     func setNavigationForwardingEnabled(_ enabled: Bool) {}
 }

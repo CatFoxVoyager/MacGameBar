@@ -115,6 +115,15 @@ public final class DualGamepadAdapter: ControllerInputServing, @unchecked Sendab
         gcSource.publishCurrentInventory()
     }
 
+    public func refreshControllerInventory() {
+        lock.lock()
+        let active = isStarted
+        lock.unlock()
+
+        guard active else { return }
+        gcSource.publishCurrentInventory()
+    }
+
     public func setNavigationForwardingEnabled(_ enabled: Bool) {
         gcSource.setNavigationForwardingEnabled(enabled)
     }

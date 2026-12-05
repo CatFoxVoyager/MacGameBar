@@ -87,12 +87,14 @@ public final class OverlayPanelController {
         let frame = targetFrame(for: presentation, on: screen)
 
         currentPresentation = presentation
+        overlayPanel.hasShadow = presentation != .fullScreenHub
         overlayPanel.setFrame(frame, display: true)
+        overlayPanel.contentView?.frame = NSRect(origin: .zero, size: frame.size)
         NSApp.activate()
         overlayPanel.makeKeyAndOrderFront(nil)
 
         logger.info(
-            "Overlay presented (mode=\(presentation.rawValue, privacy: .public), elevated=\(self.elevatedLevel, privacy: .public))"
+            "Overlay presented (mode=\(presentation.rawValue, privacy: .public), elevated=\(self.elevatedLevel, privacy: .public), frame=\(Int(frame.width))x\(Int(frame.height)))"
         )
     }
 
@@ -114,6 +116,7 @@ public final class OverlayPanelController {
 
         let target = targetFrame(for: presentation, on: resolveActiveScreen())
         currentPresentation = presentation
+        overlayPanel.hasShadow = presentation != .fullScreenHub
 
         if animated {
             NSAnimationContext.runAnimationGroup { context in
@@ -124,12 +127,13 @@ public final class OverlayPanelController {
         } else {
             overlayPanel.setFrame(target, display: true)
         }
+        overlayPanel.contentView?.frame = NSRect(origin: .zero, size: target.size)
 
         NSApp.activate()
         overlayPanel.makeKeyAndOrderFront(nil)
 
         logger.info(
-            "Overlay presentation transitioned (mode=\(presentation.rawValue, privacy: .public), animated=\(animated, privacy: .public))"
+            "Overlay presentation transitioned (mode=\(presentation.rawValue, privacy: .public), animated=\(animated, privacy: .public), frame=\(Int(target.width))x\(Int(target.height)))"
         )
     }
 
@@ -348,15 +352,9 @@ public final class OverlayPanelController {
             return NSRect(x: originX, y: originY, width: width, height: height)
 
         case .fullScreenHub:
-            let overscan = tvModeEnabled ? Self.fullScreenTVOverscanMargin : Self.fullScreenOverscanMargin
-            let insetFrame = screen.frame.insetBy(
-                dx: overscan,
-                dy: overscan
-            )
-            let safeFrame = (insetFrame.width > 0 && insetFrame.height > 0)
-                ? insetFrame
-                : screen.frame
-            return safeFrame.integral
+            // True edge-to-edge full-screen covering Menu Bar and Dock; internal TV overscan
+            // padding is applied inside FullScreenHubView so the backdrop fills 100% of the display.
+            return screen.frame.integral
         }
     }
 }

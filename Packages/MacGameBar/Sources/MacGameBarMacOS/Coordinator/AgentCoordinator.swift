@@ -1147,6 +1147,8 @@ public final class AgentCoordinator {
         if permissionsStatus == .granted && previousPermissions != .granted {
             inputService.refreshHIDMonitoring()
             logger.info("Input Monitoring transitioned to granted; refreshed passive HID monitoring")
+        } else {
+            inputService.refreshControllerInventory()
         }
     }
 
@@ -1356,6 +1358,7 @@ public final class AgentCoordinator {
                 if wasOverlayVisible {
                     overlayController.setPresentation(presentation, animated: true)
                 } else {
+                    inputService.refreshControllerInventory()
                     overlayController.show(presentation: presentation)
                     refreshSteamLibrary(showStatusToast: false)
                     refreshXboxRuntimeEnvironment()

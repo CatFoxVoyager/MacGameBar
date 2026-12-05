@@ -92,5 +92,12 @@ struct AgentStateTests {
             isActive: true
         )
         #expect(wireless.batteryPercentage == 85)
+
+        // Apple GameController sentinel (0.0 + .unknown) must resolve to nil instead of a bogus 0%
+        #expect(ControllerBatteryPolicy.resolvedLevel(rawLevel: 0.0, state: .unknown) == nil)
+        #expect(ControllerBatteryPolicy.resolvedLevel(rawLevel: -1.0, state: .discharging) == nil)
+        #expect(ControllerBatteryPolicy.resolvedLevel(rawLevel: 0.0, state: .discharging) == 0.0)
+        #expect(ControllerBatteryPolicy.resolvedLevel(rawLevel: 0.72, state: .discharging) == 0.72)
+        #expect(ControllerBatteryPolicy.resolvedLevel(rawLevel: 1.25, state: .full) == 1.0)
     }
 }

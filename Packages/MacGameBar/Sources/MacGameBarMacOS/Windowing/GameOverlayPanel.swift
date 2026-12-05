@@ -24,6 +24,8 @@ public final class GameOverlayPanel: NSPanel {
         hasShadow = true
         isReleasedWhenClosed = false
         isMovable = false
+        minSize = .zero
+        maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         collectionBehavior = [
             .canJoinAllSpaces,
             .fullScreenAuxiliary,
@@ -31,6 +33,11 @@ public final class GameOverlayPanel: NSPanel {
             .ignoresCycle
         ]
         level = Self.defaultOverlayLevel
+    }
+
+    /// Prevent AppKit from constraining the Full-Screen Hub panel below the macOS Menu Bar or above the Dock.
+    public override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
     }
 
     public override var canBecomeKey: Bool {

@@ -116,11 +116,14 @@ public struct FullScreenHubView: View {
     }
 
     public var body: some View {
+        let isTV = coordinator.settings.tvModeEnabled
+        let safeInset: CGFloat = isTV ? 36 : 20
+
         ZStack {
-            TranslucentSurfaceView(cornerRadius: DesignTokens.radiusXL)
-            RoundedRectangle(cornerRadius: DesignTokens.radiusXL, style: .continuous)
-                .fill(DesignTokens.canvasBase.opacity(0.88))
-            RoundedRectangle(cornerRadius: DesignTokens.radiusXL, style: .continuous)
+            TranslucentSurfaceView(cornerRadius: 0)
+            Rectangle()
+                .fill(DesignTokens.canvasBase.opacity(0.92))
+            Rectangle()
                 .fill(
                     RadialGradient(
                         colors: [
@@ -138,18 +141,18 @@ public struct FullScreenHubView: View {
                     headerBar
                     categoryTabsStrip
                 }
-                .padding(.horizontal, DesignTokens.spaceXL)
-                .padding(.top, DesignTokens.spaceL)
+                .padding(.horizontal, DesignTokens.spaceXL + safeInset)
+                .padding(.top, DesignTokens.spaceL + safeInset)
                 .padding(.bottom, DesignTokens.spaceM)
 
                 contentArea
-                    .padding(.horizontal, DesignTokens.spaceL)
+                    .padding(.horizontal, DesignTokens.spaceL + safeInset)
 
                 Spacer(minLength: 0)
 
                 if let statusMessage = coordinator.overlayStatusMessage, !statusMessage.isEmpty {
                     statusToastStrip(message: statusMessage)
-                        .padding(.horizontal, DesignTokens.spaceXL)
+                        .padding(.horizontal, DesignTokens.spaceXL + safeInset)
                         .padding(.bottom, DesignTokens.spaceS)
                 }
 
@@ -157,6 +160,7 @@ public struct FullScreenHubView: View {
                     prompts: coordinator.activeGlyphPrompts,
                     isTVMode: coordinator.settings.tvModeEnabled
                 )
+                .padding(.bottom, isTV ? 12 : 0)
             }
 
             if case .launching(let targetTitle, let detailMessage, let isColdStart) = coordinator.launchProgress {
@@ -206,11 +210,6 @@ public struct FullScreenHubView: View {
         .animation(.easeInOut(duration: 0.18), value: coordinator.launchProgress.isLaunching)
         .animation(.easeInOut(duration: 0.18), value: isShowingRemotePlayDiagnosticBanner)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusXL, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.radiusXL, style: .continuous)
-                .strokeBorder(DesignTokens.hairlineStrong, lineWidth: 1)
-        }
         .preferredColorScheme(.dark)
         .onAppear {
             syncFocusGraph(preservingFocus: false)

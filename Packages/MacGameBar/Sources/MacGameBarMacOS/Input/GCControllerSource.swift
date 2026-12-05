@@ -380,11 +380,11 @@ public final class GCControllerSource: @unchecked Sendable {
 
     private func resolvedBatteryLevel(for battery: GCDeviceBattery?) -> Float? {
         guard let battery else { return nil }
-        let level = battery.batteryLevel
-        if level < 0 {
-            return nil
-        }
-        return min(max(level, 0.0), 1.0)
+        let state = resolvedBatteryState(for: battery)
+        return ControllerBatteryPolicy.resolvedLevel(
+            rawLevel: battery.batteryLevel,
+            state: state
+        )
     }
 
     private func resolvedBatteryState(for battery: GCDeviceBattery?) -> ControllerBatteryState {
