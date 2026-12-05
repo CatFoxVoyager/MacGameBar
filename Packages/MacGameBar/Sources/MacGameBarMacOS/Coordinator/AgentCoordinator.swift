@@ -22,6 +22,7 @@ private enum DefaultsKey {
     static let steamConflictAcknowledged = "com.macgamebar.onboarding.steamConflictAcknowledged"
     static let defaultOverlayStyle = "com.macgamebar.settings.defaultOverlayStyle"
     static let tvModeEnabled = "com.macgamebar.settings.tvModeEnabled"
+    static let autoDoNotDisturbInGames = "com.macgamebar.settings.autoDoNotDisturbInGames"
 }
 
 @MainActor
@@ -50,6 +51,7 @@ public final class AgentCoordinator {
     private let updateChecker: any UpdateChecking
     private let onboardingWindowController: OnboardingWindowController
     private let systemAudioController: any SystemAudioControlling
+    private let gamingFocusManager: any GamingFocusManaging
     private let clock: any MonotonicClock
     private let userDefaults: UserDefaults
 
@@ -71,6 +73,7 @@ public final class AgentCoordinator {
     private var quitPollTask: Task<Void, Never>?
     private var onboardingPollTask: Task<Void, Never>?
     private var livePreviewRefreshTask: Task<Void, Never>?
+    private var gamingFocusTask: Task<Void, Never>?
     private var pressedHubShoulderButtons: [ControllerID: Set<NavigationButton>] = [:]
     private var launchGeneration: UInt64 = 0
     private var suppressPreviousAppRestoreOnNextDismiss: Bool = false
@@ -113,6 +116,8 @@ public final class AgentCoordinator {
     public private(set) var selectedHubTab: HubFilterTab = .continuePlaying
     public private(set) var sessionQuitPhase: SessionQuitPhase = .idle
     public private(set) var systemAudioState: SystemAudioState = .unavailable
+    public private(set) var gamingFocusState: GamingFocusState = .inactive
+    public private(set) var gamingFocusShortcutStatus: GamingFocusShortcutStatus = .unknown
 
     public var continuePlayingItems: [GameCatalogItem] {
         UnifiedLibraryService.continuePlayingItems(
@@ -194,6 +199,7 @@ public final class AgentCoordinator {
         updateChecker: (any UpdateChecking)? = nil,
         onboardingWindowController: OnboardingWindowController? = nil,
         systemAudioController: (any SystemAudioControlling)? = nil,
+        gamingFocusManager: (any GamingFocusManaging)? = nil,
         clock: (any MonotonicClock)? = nil,
         userDefaults: UserDefaults = .standard,
         bundlePath: String = Bundle.main.bundlePath,
@@ -243,6 +249,7 @@ public final class AgentCoordinator {
         let resolvedUpdateChecker: any UpdateChecking = updateChecker ?? UpdateService()
         let resolvedOnboardingWindowController = onboardingWindowController ?? OnboardingWindowController()
         let resolvedSystemAudioController: any SystemAudioControlling = systemAudioController ?? SystemAudioService()
+        let resolvedGamingFocusManager: any GamingFocusManaging = gamingFocusManager ?? GamingFocusService()
 
         self.inputService = resolvedInputService
         self.permissionsChecker = resolvedPermissionsChecker
@@ -262,6 +269,7 @@ public final class AgentCoordinator {
         self.updateChecker = resolvedUpdateChecker
         self.onboardingWindowController = resolvedOnboardingWindowController
         self.systemAudioController = resolvedSystemAudioController
+        self.gamingFocusManager = resolvedGamingFocusManager
         self.clock = resolvedClock
         self.userDefaults = userDefaults
         let evaluatedInstallLocation = InstallLocationPolicy.evaluate(
@@ -291,6 +299,7 @@ public final class AgentCoordinator {
             persistedRawValue: userDefaults.string(forKey: DefaultsKey.defaultOverlayStyle)
         )
         let tvModeEnabled = userDefaults.bool(forKey: DefaultsKey.tvModeEnabled)
+        let autoDoNotDisturbInGames = userDefaults.bool(forKey: DefaultsKey.autoDoNotDisturbInGames)
 
         self.hasShownXboxGuideHintOnce = userDefaults.bool(forKey: DefaultsKey.xboxGuideHintShownOnce)
         self.lastXboxLaunchTimestamps = Self.loadXboxLaunchTimestamps(from: userDefaults)
@@ -317,7 +326,8 @@ public final class AgentCoordinator {
             macOSConflictAcknowledged: macOSConflictAcknowledged,
             steamConflictAcknowledged: steamConflictAcknowledged,
             defaultOverlayStyle: persistedOverlayStyle,
-            tvModeEnabled: tvModeEnabled
+            tvModeEnabled: tvModeEnabled,
+            autoDoNotDisturbInGames: autoDoNotDisturbInGames
         )
         self.triggerEngine = TriggerEngine(fallbackChordPreset: persistedPreset)
         self.appStateMachine = AppStateMachine(
@@ -395,6 +405,7 @@ public final class AgentCoordinator {
         sessionManager.start()
         steamProvider.startWatching()
         refreshSteamLibrary(showStatusToast: false)
+        refreshGamingFocusShortcutStatus()
 
         inputService.start()
         logger.info("AgentCoordinator started (inApplications=\(self.isInstalledInApplications, privacy: .public))")
@@ -434,6 +445,15 @@ public final class AgentCoordinator {
         autoReturnTask = nil
         stopLivePreviewRefreshLoop()
         xboxLivePreviewImages.removeAll()
+        gamingFocusTask?.cancel()
+        gamingFocusTask = nil
+        if gamingFocusState == .active {
+            let manager = gamingFocusManager
+            gamingFocusState = .inactive
+            Task {
+                _ = await manager.setGamingFocusActive(false)
+            }
+        }
         quitPollTask?.cancel()
         quitPollTask = nil
         stopOnboardingPolling()
@@ -877,6 +897,7 @@ public final class AgentCoordinator {
                                 self.xboxLivePreviewImages.removeValue(forKey: exitedMode)
                             }
                             self.stopLivePreviewRefreshLoop()
+                            self.syncGamingFocusForCurrentGameState()
                             self.logger.info("Active Xbox stream session cleared on exit (session=\(exitedID.uuidString, privacy: .public))")
                         }
                         self.sessionManager.unregisterXboxSession(id: exitedID)
@@ -888,6 +909,7 @@ public final class AgentCoordinator {
                 self.launchTask = nil
                 self.activeXboxStream = session
                 self.sessionManager.registerActiveXboxSession(session)
+                self.syncGamingFocusForCurrentGameState()
                 self.recordXboxLaunchTimestamp(mode: mode, at: self.clock.wallDate)
                 self.launchProgress = .idle
                 self.remotePlayDiagnosticState = .idle
@@ -1645,6 +1667,15 @@ public final class AgentCoordinator {
         case "settings.elevated-overlay":
             setElevatedOverlayLevel(!settings.elevatedOverlayLevel)
             overlayStatusMessage = settings.elevatedOverlayLevel ? "Elevated Overlay (.screenSaver): On" : "Elevated Overlay: Standard"
+        case "settings.do-not-disturb":
+            setAutoDoNotDisturbInGames(!settings.autoDoNotDisturbInGames)
+            if settings.autoDoNotDisturbInGames {
+                overlayStatusMessage = gamingFocusShortcutStatus.isReady
+                    ? "Do Not Disturb in Games: On"
+                    : "Do Not Disturb: On (configure Shortcuts or macOS Gaming Focus)"
+            } else {
+                overlayStatusMessage = "Do Not Disturb in Games: Off"
+            }
         case "settings.rescan-steam":
             refreshSteamLibrary(showStatusToast: true)
         case "settings.check-lan":
@@ -1771,7 +1802,12 @@ public final class AgentCoordinator {
     }
 
     private func applyActiveSessionsUpdate(_ sessions: [ActiveGameSession]) {
+        let hadActiveSessions = !activeSessions.isEmpty
         activeSessions = sessions
+        let hasActiveSessions = !sessions.isEmpty
+        if hadActiveSessions != hasActiveSessions {
+            syncGamingFocusForCurrentGameState()
+        }
         for session in sessions {
             quitLifecycleEngine.upsertSession(session)
         }
@@ -2123,5 +2159,51 @@ public final class AgentCoordinator {
     private func stopLivePreviewRefreshLoop() {
         livePreviewRefreshTask?.cancel()
         livePreviewRefreshTask = nil
+    }
+
+    public func setAutoDoNotDisturbInGames(_ enabled: Bool) {
+        settings.autoDoNotDisturbInGames = enabled
+        userDefaults.set(enabled, forKey: DefaultsKey.autoDoNotDisturbInGames)
+        logger.info("Updated autoDoNotDisturbInGames=\(enabled, privacy: .public)")
+        refreshGamingFocusShortcutStatus()
+        syncGamingFocusForCurrentGameState()
+    }
+
+    public func refreshGamingFocusShortcutStatus() {
+        let manager = gamingFocusManager
+        Task { @MainActor [weak self] in
+            let status = await manager.detectShortcutStatus()
+            self?.gamingFocusShortcutStatus = status
+        }
+    }
+
+    public func openFocusSystemSettings() {
+        gamingFocusManager.openFocusSystemSettings()
+    }
+
+    public func openShortcutsApp() {
+        gamingFocusManager.openShortcutsApp()
+    }
+
+    private func syncGamingFocusForCurrentGameState() {
+        let shouldActivate = settings.autoDoNotDisturbInGames && (!activeSessions.isEmpty || activeXboxStream != nil)
+
+        if shouldActivate && gamingFocusState == .active {
+            return
+        }
+        if !shouldActivate && gamingFocusState != .active {
+            return
+        }
+
+        gamingFocusTask?.cancel()
+        let manager = gamingFocusManager
+        gamingFocusTask = Task { @MainActor [weak self] in
+            let updatedState = await manager.setGamingFocusActive(shouldActivate)
+            guard let self, !Task.isCancelled else { return }
+            self.gamingFocusState = updatedState
+            if updatedState == .shortcutsMissing {
+                self.gamingFocusShortcutStatus = await manager.detectShortcutStatus()
+            }
+        }
     }
 }

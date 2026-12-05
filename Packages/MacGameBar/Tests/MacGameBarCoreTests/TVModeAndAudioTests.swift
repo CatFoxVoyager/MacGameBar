@@ -87,4 +87,27 @@ struct TVModeAndAudioTests {
         // Last item wraps back to first
         #expect(multi.nextOutputDeviceID() == 10)
     }
+
+    @Test("GamingFocusShortcutStatus detects missing and installed Apple Shortcuts cleanly")
+    func gamingFocusShortcutDetectionAndDefaults() {
+        #expect(AgentSettings.default.autoDoNotDisturbInGames == false)
+        #expect(AgentSettings(autoDoNotDisturbInGames: true).autoDoNotDisturbInGames == true)
+
+        #expect(
+            GamingFocusShortcutStatus.evaluate(installedShortcutNames: [])
+                == .missing([
+                    GamingFocusShortcutStatus.onShortcutName,
+                    GamingFocusShortcutStatus.offShortcutName
+                ])
+        )
+        #expect(
+            GamingFocusShortcutStatus.evaluate(installedShortcutNames: ["MacGameBar Focus ON"])
+                == .missing([GamingFocusShortcutStatus.offShortcutName])
+        )
+        #expect(
+            GamingFocusShortcutStatus.evaluate(
+                installedShortcutNames: ["  macgamebar focus on  ", "MACGAMEBAR FOCUS OFF"]
+            ) == .ready
+        )
+    }
 }

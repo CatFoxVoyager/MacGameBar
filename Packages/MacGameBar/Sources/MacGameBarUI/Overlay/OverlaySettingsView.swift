@@ -14,6 +14,7 @@ public struct OverlaySettingsView: View {
         public static let uiSound: FocusNodeID = "settings.ui-sound"
         public static let haptics: FocusNodeID = "settings.haptics"
         public static let elevatedOverlay: FocusNodeID = "settings.elevated-overlay"
+        public static let doNotDisturb: FocusNodeID = "settings.do-not-disturb"
         public static let rescanSteam: FocusNodeID = "settings.rescan-steam"
         public static let checkLAN: FocusNodeID = "settings.check-lan"
         public static let quitApp: FocusNodeID = "settings.quit-app"
@@ -127,6 +128,14 @@ public struct OverlaySettingsView: View {
                     isEnabled: true,
                     contextualPrompts: [
                         XboxGlyphPrompt(button: .a, label: "Toggle Haptics", isEmphasized: true)
+                    ]
+                ),
+                FocusNode(
+                    id: NodeID.doNotDisturb,
+                    title: "Do Not Disturb in Games",
+                    isEnabled: true,
+                    contextualPrompts: [
+                        XboxGlyphPrompt(button: .a, label: "Toggle Focus", isEmphasized: true)
                     ]
                 )
             ]
@@ -276,6 +285,15 @@ public struct OverlaySettingsView: View {
                     valueLabel: coordinator.settings.hapticFeedbackEnabled ? "ON" : "OFF",
                     isOn: coordinator.settings.hapticFeedbackEnabled
                 )
+
+                settingToggleCard(
+                    nodeID: NodeID.doNotDisturb,
+                    symbol: "moon.fill",
+                    title: "Do Not Disturb in Games",
+                    subtitle: doNotDisturbSubtitle,
+                    valueLabel: coordinator.settings.autoDoNotDisturbInGames ? "ON" : "OFF",
+                    isOn: coordinator.settings.autoDoNotDisturbInGames
+                )
             }
 
             sectionHeader("Utilities & App")
@@ -304,6 +322,16 @@ public struct OverlaySettingsView: View {
         }
         .padding(.horizontal, DesignTokens.spaceS)
         .padding(.vertical, DesignTokens.space12)
+    }
+
+    private var doNotDisturbSubtitle: LocalizedStringKey {
+        if coordinator.gamingFocusState == .active {
+            return "Gaming Focus active while in full-screen game"
+        }
+        if coordinator.gamingFocusShortcutStatus.isReady {
+            return "Runs MacGameBar Focus ON / OFF Shortcuts during games"
+        }
+        return "Configure MacGameBar Focus ON/OFF in Shortcuts or macOS Gaming Focus"
     }
 
     private func sectionHeader(_ title: LocalizedStringKey) -> some View {

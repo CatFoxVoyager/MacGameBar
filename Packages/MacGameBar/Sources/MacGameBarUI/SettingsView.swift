@@ -142,6 +142,46 @@ public struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Notifications & Gaming Focus") {
+                Toggle("Do Not Disturb in Games (Apple Shortcuts)", isOn: autoDoNotDisturbBinding)
+
+                LabeledContent("Shortcuts Status") {
+                    HStack(spacing: 8) {
+                        Text(gamingFocusShortcutLabel)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(gamingFocusShortcutColor)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(gamingFocusShortcutColor.opacity(0.14))
+                            )
+
+                        Button("Refresh") {
+                            coordinator.refreshGamingFocusShortcutStatus()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    Button("Open Focus Settings…") {
+                        coordinator.openFocusSystemSettings()
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button("Open Shortcuts…") {
+                        coordinator.openShortcutsApp()
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                Text("Tip: For zero-setup auto mute whenever your Xbox controller connects, enable System Settings → Focus → Gaming → Turn On Automatically. Or create two 1-action Apple Shortcuts named \"MacGameBar Focus ON\" and \"MacGameBar Focus OFF\" (Set Focus → Do Not Disturb On/Off) to mute notifications only while a game or Xbox stream is running.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("In-Game Trigger Combo") {
                 Picker("In-Game / Fallback Combo", selection: fallbackChordBinding) {
                     ForEach(FallbackChordPreset.allCases) { preset in
@@ -376,6 +416,35 @@ public struct SettingsView: View {
             get: { coordinator.settings.tvModeEnabled },
             set: { coordinator.setTVModeEnabled($0) }
         )
+    }
+
+    private var autoDoNotDisturbBinding: Binding<Bool> {
+        Binding(
+            get: { coordinator.settings.autoDoNotDisturbInGames },
+            set: { coordinator.setAutoDoNotDisturbInGames($0) }
+        )
+    }
+
+    private var gamingFocusShortcutLabel: LocalizedStringKey {
+        switch coordinator.gamingFocusShortcutStatus {
+        case .ready:
+            return coordinator.gamingFocusState == .active ? "Active" : "Shortcuts Ready"
+        case .missing:
+            return "Shortcuts Not Created"
+        case .unknown:
+            return "Checking…"
+        }
+    }
+
+    private var gamingFocusShortcutColor: Color {
+        switch coordinator.gamingFocusShortcutStatus {
+        case .ready:
+            return .green
+        case .missing:
+            return .orange
+        case .unknown:
+            return .secondary
+        }
     }
 
     private var defaultOverlayStyleBinding: Binding<DefaultOverlayStyle> {
