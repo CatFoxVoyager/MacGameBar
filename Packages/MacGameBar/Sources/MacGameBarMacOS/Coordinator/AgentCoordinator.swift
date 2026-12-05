@@ -70,6 +70,7 @@ public final class AgentCoordinator {
     private var autoReturnTask: Task<Void, Never>?
     private var quitPollTask: Task<Void, Never>?
     private var onboardingPollTask: Task<Void, Never>?
+    private var livePreviewRefreshTask: Task<Void, Never>?
     private var pressedHubShoulderButtons: [ControllerID: Set<NavigationButton>] = [:]
     private var launchGeneration: UInt64 = 0
     private var suppressPreviousAppRestoreOnNextDismiss: Bool = false
@@ -102,6 +103,7 @@ public final class AgentCoordinator {
     public let artworkCache: ArtworkCacheService
 
     public private(set) var activeXboxStream: XboxActiveStreamSession?
+    public private(set) var xboxLivePreviewImages: [XboxStreamMode: NSImage] = [:]
     public private(set) var xboxRuntimeEnvironment: XboxRuntimeEnvironment
     public private(set) var resolvedXboxBackend: XboxBackendSelectionResult
     public private(set) var remotePlayDiagnosticState: RemotePlayDiagnosticState = .idle
@@ -132,6 +134,21 @@ public final class AgentCoordinator {
 
     public var isOverlayVisible: Bool {
         overlayPresentation.isVisible
+    }
+
+    public func livePreviewImage(for ecosystem: GameEcosystem) -> NSImage? {
+        switch ecosystem {
+        case .xboxCloud:
+            return xboxLivePreviewImages[.cloudGaming]
+        case .xboxRemotePlay:
+            return xboxLivePreviewImages[.remotePlay]
+        case .steam:
+            return nil
+        }
+    }
+
+    public func livePreviewImage(for mode: XboxStreamMode) -> NSImage? {
+        xboxLivePreviewImages[mode]
     }
 
     public var menuBarIconState: MenuBarIconState {
@@ -415,6 +432,8 @@ public final class AgentCoordinator {
         sessionsTask = nil
         autoReturnTask?.cancel()
         autoReturnTask = nil
+        stopLivePreviewRefreshLoop()
+        xboxLivePreviewImages.removeAll()
         quitPollTask?.cancel()
         quitPollTask = nil
         stopOnboardingPolling()
@@ -852,7 +871,12 @@ public final class AgentCoordinator {
                     Task { @MainActor [weak self] in
                         guard let self else { return }
                         if self.activeXboxStream?.id == exitedID {
+                            let exitedMode = self.activeXboxStream?.mode
                             self.activeXboxStream = nil
+                            if let exitedMode {
+                                self.xboxLivePreviewImages.removeValue(forKey: exitedMode)
+                            }
+                            self.stopLivePreviewRefreshLoop()
                             self.logger.info("Active Xbox stream session cleared on exit (session=\(exitedID.uuidString, privacy: .public))")
                         }
                         self.sessionManager.unregisterXboxSession(id: exitedID)
@@ -1363,8 +1387,10 @@ public final class AgentCoordinator {
                     refreshSteamLibrary(showStatusToast: false)
                     refreshXboxRuntimeEnvironment()
                 }
+                startLivePreviewRefreshLoopIfNeeded()
 
             case .dismissOverlay:
+                stopLivePreviewRefreshLoop()
                 pressedHubShoulderButtons.removeAll()
                 let shouldRestore = !suppressPreviousAppRestoreOnNextDismiss
                 suppressPreviousAppRestoreOnNextDismiss = false
@@ -2058,5 +2084,44 @@ public final class AgentCoordinator {
         }
 
         return event
+    }
+
+    private func startLivePreviewRefreshLoopIfNeeded() {
+        guard overlayPresentation.isVisible,
+              let session = activeXboxStream,
+              session.backendKind == .wkWebView,
+              let previewProvider = wkWebViewRunner as? any XboxLivePreviewProviding else {
+            return
+        }
+
+        if livePreviewRefreshTask != nil {
+            return
+        }
+
+        let sessionID = session.id
+        let sessionMode = session.mode
+
+        livePreviewRefreshTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self,
+                      self.overlayPresentation.isVisible,
+                      self.activeXboxStream?.id == sessionID else {
+                    break
+                }
+
+                if let image = await previewProvider.captureLivePreviewImage(for: sessionID) {
+                    guard !Task.isCancelled, self.activeXboxStream?.id == sessionID else { break }
+                    self.xboxLivePreviewImages[sessionMode] = image
+                }
+
+                try? await Task.sleep(for: .seconds(2))
+            }
+            self?.livePreviewRefreshTask = nil
+        }
+    }
+
+    private func stopLivePreviewRefreshLoop() {
+        livePreviewRefreshTask?.cancel()
+        livePreviewRefreshTask = nil
     }
 }

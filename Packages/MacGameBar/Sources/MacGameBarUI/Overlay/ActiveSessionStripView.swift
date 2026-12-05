@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import MacGameBarCore
 
@@ -11,6 +12,7 @@ public struct ActiveSessionStripView: View {
     public let sessions: [ActiveGameSession]
     public let focusedNodeID: FocusNodeID?
     public let isCompact: Bool
+    public let livePreviewProvider: ((GameEcosystem) -> NSImage?)?
     public let onResume: (ActiveGameSession) -> Void
     public let onQuit: (ActiveGameSession) -> Void
     public let onSelectIdle: (() -> Void)?
@@ -19,6 +21,7 @@ public struct ActiveSessionStripView: View {
         sessions: [ActiveGameSession],
         focusedNodeID: FocusNodeID?,
         isCompact: Bool = true,
+        livePreviewProvider: ((GameEcosystem) -> NSImage?)? = nil,
         onResume: @escaping (ActiveGameSession) -> Void,
         onQuit: @escaping (ActiveGameSession) -> Void,
         onSelectIdle: (() -> Void)? = nil
@@ -26,6 +29,7 @@ public struct ActiveSessionStripView: View {
         self.sessions = sessions
         self.focusedNodeID = focusedNodeID
         self.isCompact = isCompact
+        self.livePreviewProvider = livePreviewProvider
         self.onResume = onResume
         self.onQuit = onQuit
         self.onSelectIdle = onSelectIdle
@@ -87,19 +91,32 @@ public struct ActiveSessionStripView: View {
 
     private func compactSessionCard(_ session: ActiveGameSession, isFocused: Bool) -> some View {
         let iconTint = accentColor(for: session.ecosystem)
+        let previewImage = livePreviewProvider?(session.ecosystem)
 
         return HStack(spacing: DesignTokens.space12) {
             Button {
                 onResume(session)
             } label: {
                 HStack(spacing: DesignTokens.space12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: DesignTokens.radiusM, style: .continuous)
-                            .fill(iconTint.opacity(0.16))
-                            .frame(width: 44, height: 44)
-                        Image(systemName: symbolName(for: session.ecosystem))
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(iconTint)
+                    if let previewImage {
+                        Image(nsImage: previewImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: 78, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusS, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: DesignTokens.radiusS, style: .continuous)
+                                    .strokeBorder(DesignTokens.accentBorder, lineWidth: 1)
+                            )
+                    } else {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: DesignTokens.radiusM, style: .continuous)
+                                .fill(iconTint.opacity(0.16))
+                                .frame(width: 44, height: 44)
+                            Image(systemName: symbolName(for: session.ecosystem))
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(iconTint)
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: DesignTokens.spaceXS) {
@@ -186,8 +203,52 @@ public struct ActiveSessionStripView: View {
 
     private func hubSessionCard(_ session: ActiveGameSession, isFocused: Bool) -> some View {
         let iconTint = accentColor(for: session.ecosystem)
+        let previewImage = livePreviewProvider?(session.ecosystem)
 
         return VStack(alignment: .leading, spacing: DesignTokens.spaceM) {
+            if let previewImage {
+                Button {
+                    onResume(session)
+                } label: {
+                    ZStack(alignment: .bottomLeading) {
+                        Image(nsImage: previewImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 156)
+                            .clipped()
+
+                        LinearGradient(
+                            colors: [Color.clear, DesignTokens.canvasBase.opacity(0.78)],
+                            startPoint: .center,
+                            endPoint: .bottom
+                        )
+
+                        HStack(spacing: DesignTokens.spaceS) {
+                            liveIndicatorBadge(for: session.ecosystem)
+                            Spacer(minLength: DesignTokens.spaceXS)
+                            Text(session.startedAt, format: .dateTime.hour().minute())
+                                .font(DesignTokens.microFont.monospacedDigit())
+                                .foregroundStyle(DesignTokens.textPrimary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(DesignTokens.canvasBase.opacity(0.72))
+                                )
+                        }
+                        .padding(DesignTokens.space12)
+                    }
+                    .frame(height: 156)
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusM, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: DesignTokens.radiusM, style: .continuous)
+                            .strokeBorder(DesignTokens.hairline, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+
             Button {
                 onResume(session)
             } label: {

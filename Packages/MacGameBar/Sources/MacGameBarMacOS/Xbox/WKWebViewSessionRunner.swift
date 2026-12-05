@@ -329,6 +329,69 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
         return true
     }
 
+    func captureLivePreviewImage() async -> NSImage? {
+        guard !isClosed else { return nil }
+
+        // 1. Prefer direct WebRTC <video> frame capture via offscreen <canvas> so live gameplay
+        //    streams appear crisp and full-bleed even when GPU video layers bypass layer snapshots.
+        if let videoFrameImage = await captureActiveVideoElementFrame() {
+            return videoFrameImage
+        }
+
+        // 2. Fallback to WKWebView.takeSnapshot for Xbox menus, game picker, and Remote Play lobby.
+        let config = WKSnapshotConfiguration()
+        config.afterScreenUpdates = false
+        config.snapshotWidth = NSNumber(value: 640)
+
+        do {
+            let snapshot = try await primaryWebView.takeSnapshot(configuration: config)
+            return snapshot
+        } catch {
+            logger.debug("WKWebView takeSnapshot unavailable: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    private func captureActiveVideoElementFrame() async -> NSImage? {
+        let script = """
+        (() => {
+          const videos = Array.from(document.querySelectorAll('video'))
+            .filter(v => v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0);
+          if (videos.length === 0) return null;
+          videos.sort((a, b) => (b.videoWidth * b.videoHeight) - (a.videoWidth * a.videoHeight));
+          const video = videos[0];
+          const maxWidth = 640;
+          const scale = Math.min(1, maxWidth / video.videoWidth);
+          const w = Math.max(1, Math.round(video.videoWidth * scale));
+          const h = Math.max(1, Math.round(video.videoHeight * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return null;
+          ctx.drawImage(video, 0, 0, w, h);
+          return canvas.toDataURL('image/jpeg', 0.82);
+        })();
+        """
+
+        do {
+            guard let dataURL = try await primaryWebView.evaluateJavaScript(script) as? String,
+                  let commaIndex = dataURL.firstIndex(of: ",") else {
+                return nil
+            }
+            let base64Part = String(dataURL[dataURL.index(after: commaIndex)...])
+            guard let data = Data(base64Encoded: base64Part),
+                  let image = NSImage(data: data),
+                  image.size.width > 0,
+                  image.size.height > 0 else {
+                return nil
+            }
+            return image
+        } catch {
+            return nil
+        }
+    }
+
     func close() async {
         guard !isClosed else { return }
         isClosed = true
@@ -611,7 +674,12 @@ private final class WKWebViewSessionRegistry {
     }
 }
 
-public final class WKWebViewSessionRunner: XboxSessionRunning, @unchecked Sendable {
+public protocol XboxLivePreviewProviding: Sendable {
+    @MainActor
+    func captureLivePreviewImage(for sessionID: UUID) async -> NSImage?
+}
+
+public final class WKWebViewSessionRunner: XboxSessionRunning, XboxLivePreviewProviding, @unchecked Sendable {
     public let backendKind: XboxStreamingBackendKind = .wkWebView
     public var isAvailable: Bool { true }
 
@@ -672,6 +740,14 @@ public final class WKWebViewSessionRunner: XboxSessionRunning, @unchecked Sendab
             box.ensureRegistry().remove(session.id)
         }
         await host?.close()
+    }
+
+    @MainActor
+    public func captureLivePreviewImage(for sessionID: UUID) async -> NSImage? {
+        guard let host = registryBox.ensureRegistry().host(for: sessionID) else {
+            return nil
+        }
+        return await host.captureLivePreviewImage()
     }
 }
 

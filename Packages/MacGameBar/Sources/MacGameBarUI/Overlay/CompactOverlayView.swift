@@ -617,6 +617,9 @@ public struct CompactOverlayView: View {
                 sessions: coordinator.activeSessions,
                 focusedNodeID: effectiveFocusedNodeID,
                 isCompact: true,
+                livePreviewProvider: { ecosystem in
+                    coordinator.livePreviewImage(for: ecosystem)
+                },
                 onResume: { session in
                     coordinator.focusActiveSession(session)
                 },
@@ -693,18 +696,39 @@ public struct CompactOverlayView: View {
         let isTV = coordinator.settings.tvModeEnabled
         let cardHeight: CGFloat = card.isPrimary ? (isTV ? 98 : 84) : (isTV ? 74 : 64)
         let iconSize: CGFloat = card.isPrimary ? (isTV ? 50 : 44) : (isTV ? 42 : 36)
+        let livePreview: NSImage? = {
+            if card.id == NodeID.xboxCloud {
+                return coordinator.livePreviewImage(for: .cloudGaming)
+            }
+            if card.id == NodeID.xboxRemote {
+                return coordinator.livePreviewImage(for: .remotePlay)
+            }
+            return nil
+        }()
 
         return Button {
             coordinator.activateNodeFromPointer(card.id)
         } label: {
             HStack(alignment: .center, spacing: DesignTokens.space12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: DesignTokens.radiusM, style: .continuous)
-                        .fill(card.tint.opacity(card.isPrimary ? 0.18 : 0.12))
-                        .frame(width: iconSize, height: iconSize)
-                    Image(systemName: card.symbolName)
-                        .font(.system(size: card.isPrimary ? (isTV ? 24 : 20) : (isTV ? 19 : 16), weight: .semibold))
-                        .foregroundStyle(card.tint)
+                if let livePreview {
+                    Image(nsImage: livePreview)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: isTV ? 96 : 82, height: iconSize)
+                        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusS, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: DesignTokens.radiusS, style: .continuous)
+                                .strokeBorder(DesignTokens.accentBorder, lineWidth: 1)
+                        )
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: DesignTokens.radiusM, style: .continuous)
+                            .fill(card.tint.opacity(card.isPrimary ? 0.18 : 0.12))
+                            .frame(width: iconSize, height: iconSize)
+                        Image(systemName: card.symbolName)
+                            .font(.system(size: card.isPrimary ? (isTV ? 24 : 20) : (isTV ? 19 : 16), weight: .semibold))
+                            .foregroundStyle(card.tint)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: DesignTokens.spaceXS) {
@@ -716,7 +740,7 @@ public struct CompactOverlayView: View {
 
                         Spacer(minLength: DesignTokens.spaceXS)
 
-                        Text(card.badge)
+                        Text(livePreview != nil ? LocalizedStringKey("LIVE") : card.badge)
                             .font(metrics.microFont)
                             .foregroundStyle(card.isPrimary ? DesignTokens.accentBright : DesignTokens.textSecondary)
                             .padding(.horizontal, DesignTokens.spaceS)
@@ -729,7 +753,7 @@ public struct CompactOverlayView: View {
 
                     Text(card.subtitle)
                         .font(metrics.captionFont)
-                        .foregroundStyle(DesignTokens.textSecondary)
+                        .foregroundStyle(livePreview != nil ? DesignTokens.textPrimary.opacity(0.84) : DesignTokens.textSecondary)
                         .lineLimit(1)
                 }
             }
@@ -738,23 +762,42 @@ public struct CompactOverlayView: View {
             .frame(maxWidth: .infinity, minHeight: cardHeight, alignment: .leading)
             .background {
                 ZStack {
-                    RoundedRectangle(cornerRadius: DesignTokens.radiusL, style: .continuous)
-                        .fill(isFocused ? DesignTokens.surfaceElevated : DesignTokens.surface)
-
-                    if card.isPrimary {
-                        RoundedRectangle(cornerRadius: DesignTokens.radiusL, style: .continuous)
-                            .fill(
+                    if let livePreview {
+                        Image(nsImage: livePreview)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(maxWidth: .infinity, minHeight: cardHeight, maxHeight: cardHeight)
+                            .clipped()
+                            .overlay(
                                 LinearGradient(
                                     colors: [
-                                        card.tint.opacity(isFocused ? 0.14 : 0.06),
-                                        Color.clear
+                                        DesignTokens.canvasBase.opacity(isFocused ? 0.62 : 0.72),
+                                        DesignTokens.canvasBase.opacity(isFocused ? 0.78 : 0.86)
                                     ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
+                                    startPoint: .leading,
+                                    endPoint: .trailing
                                 )
                             )
+                    } else {
+                        RoundedRectangle(cornerRadius: DesignTokens.radiusL, style: .continuous)
+                            .fill(isFocused ? DesignTokens.surfaceElevated : DesignTokens.surface)
+
+                        if card.isPrimary {
+                            RoundedRectangle(cornerRadius: DesignTokens.radiusL, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [
+                                            card.tint.opacity(isFocused ? 0.14 : 0.06),
+                                            Color.clear
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                        }
                     }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusL, style: .continuous))
             }
         }
         .buttonStyle(.plain)
@@ -855,6 +898,7 @@ public struct CompactOverlayView: View {
                                     cardHeight: metrics.compactCardHeight,
                                     subtitleBadge: subtitleBadge(for: item),
                                     isTVMode: coordinator.settings.tvModeEnabled,
+                                    livePreviewImage: coordinator.livePreviewImage(for: item.ecosystem),
                                     onActivate: {
                                         coordinator.activateNodeFromPointer(nodeID)
                                     }

@@ -104,11 +104,11 @@ PY
 
 read_project_yml_key() {
     local key="$1"
-    awk -v k="$key" '$1 == k ":" { gsub(/"/, "", $2); print $2; exit }' "$PROJECT_YML"
+    awk -v k="$key" '$1 == k ":" { gsub(/["\r]/, "", $2); print $2; exit }' "$PROJECT_YML"
 }
 
 read_cask_version() {
-    awk '$1 == "version" { gsub(/"/, "", $2); print $2; exit }' "$CASK_FILE"
+    awk '$1 == "version" { gsub(/["\r]/, "", $2); print $2; exit }' "$CASK_FILE"
 }
 
 CURRENT_PLIST_VERSION="$(read_plist_key CFBundleShortVersionString)"

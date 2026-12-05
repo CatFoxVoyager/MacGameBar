@@ -521,6 +521,9 @@ public struct FullScreenHubView: View {
                 sessions: coordinator.activeSessions,
                 focusedNodeID: effectiveFocusedNodeID,
                 isCompact: false,
+                livePreviewProvider: { ecosystem in
+                    coordinator.livePreviewImage(for: ecosystem)
+                },
                 onResume: { session in
                     coordinator.focusActiveSession(session)
                 },
@@ -558,6 +561,7 @@ public struct FullScreenHubView: View {
                         cardHeight: metrics.hubCardHeight,
                         subtitleBadge: subtitleBadge(for: item),
                         isTVMode: coordinator.settings.tvModeEnabled,
+                        livePreviewImage: coordinator.livePreviewImage(for: item.ecosystem),
                         onActivate: {
                             coordinator.activateNodeFromPointer(nodeID)
                         }

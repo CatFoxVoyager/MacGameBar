@@ -18,6 +18,7 @@ public struct GameCoverCardView: View {
     public let cardHeight: CGFloat
     public let subtitleBadge: String?
     public let isTVMode: Bool
+    public let livePreviewImage: NSImage?
     public let onActivate: () -> Void
 
     @State private var loadedImage: NSImage?
@@ -30,6 +31,7 @@ public struct GameCoverCardView: View {
         cardHeight: CGFloat = GameCoverCardView.cardHeight,
         subtitleBadge: String? = nil,
         isTVMode: Bool = false,
+        livePreviewImage: NSImage? = nil,
         onActivate: @escaping () -> Void
     ) {
         self.game = game
@@ -39,11 +41,12 @@ public struct GameCoverCardView: View {
         self.cardHeight = cardHeight
         self.subtitleBadge = subtitleBadge
         self.isTVMode = isTVMode
+        self.livePreviewImage = livePreviewImage
         self.onActivate = onActivate
     }
 
     public var body: some View {
-        let displayedImage = loadedImage ?? artworkCache.cachedImage(for: game.artwork.cacheKey)
+        let displayedImage = livePreviewImage ?? loadedImage ?? artworkCache.cachedImage(for: game.artwork.cacheKey)
         let cornerRadius = resolvedCornerRadius
         let cardShape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 
@@ -56,12 +59,15 @@ public struct GameCoverCardView: View {
                 }
 
                 VStack {
-                    HStack {
+                    HStack(spacing: DesignTokens.spaceXS) {
+                        if livePreviewImage != nil {
+                            liveStreamBadge
+                        }
                         Spacer(minLength: 0)
                         ecosystemPill
                     }
                     .padding(.top, DesignTokens.spaceS)
-                    .padding(.trailing, DesignTokens.spaceS)
+                    .padding(.horizontal, DesignTokens.spaceS)
 
                     Spacer(minLength: 0)
                 }
@@ -201,6 +207,28 @@ public struct GameCoverCardView: View {
                 endPoint: .bottom
             )
         }
+    }
+
+    private var liveStreamBadge: some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(DesignTokens.accentBright)
+                .frame(width: 6, height: 6)
+            Text("LIVE")
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.5)
+                .foregroundStyle(DesignTokens.textPrimary)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(
+            Capsule(style: .continuous)
+                .fill(DesignTokens.canvasBase.opacity(0.78))
+        )
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(DesignTokens.accentBorder, lineWidth: 1)
+        )
     }
 
     private var ecosystemPill: some View {
