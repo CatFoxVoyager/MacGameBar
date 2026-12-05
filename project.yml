@@ -29,8 +29,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.macgamebar.MacGameBar
         PRODUCT_NAME: MacGameBar
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.3.0"
+        CURRENT_PROJECT_VERSION: "3"
         SWIFT_VERSION: "6.0"
         ARCHS: arm64
         ENABLE_HARDENED_RUNTIME: YES

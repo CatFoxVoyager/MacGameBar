@@ -1,7 +1,7 @@
 cask "macgamebar" do
   arch arm: "arm64"
 
-  version "0.1.0"
+  version "0.3.0"
   # Maintainers: replace :no_check with the SHA-256 digest from dist/SHA256SUMS.txt
   # when publishing a tagged GitHub Release.
   sha256 :no_check
