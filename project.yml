@@ -45,3 +45,13 @@ targets:
         product: MacGameBarUI
       - package: Sparkle
         product: Sparkle
+
+schemes:
+  MacGameBar:
+    build:
+      targets:
+        MacGameBar: all
+    run:
+      config: Debug
+    archive:
+      config: Release
