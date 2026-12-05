@@ -220,6 +220,14 @@ export MACGAMEBAR_NOTARY_PROFILE="MacGameBarNotary"
 
 Tagging `vX.Y.Z` automatically runs [.github/workflows/release.yml](.github/workflows/release.yml) on `macos-26` runners to test, archive, sign/notarize (when secrets are configured), and publish the DMG, checksums, and Sparkle appcast to GitHub Releases.
 
+For a **one-click automated version bump + verification + release**, trigger [.github/workflows/bump-and-release.yml](.github/workflows/bump-and-release.yml) from the GitHub Actions tab or via CLI:
+
+```bash
+gh workflow run bump-and-release.yml -f bump=patch -f publish_as_latest=true
+```
+
+It runs `./scripts/verify-repo.sh` (plist/entitlements lint, shell/ruby/YAML lint, version-sync check, static architecture & secret guardrails), runs all Swift Testing unit tests, bumps `App/Info.plist`, `project.yml`, `packaging/homebrew/macgamebar.rb`, and `README.md`, builds and verifies the Release DMG, commits and tags `vX.Y.Z`, and publishes the GitHub Release.
+
 ---
 
 ## License

@@ -1,0 +1,227 @@
+name: Version Bump & Release CD (macOS Apple Silicon)
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Semantic version bump type"
+        required: true
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - custom
+      custom_version:
+        description: "Explicit X.Y.Z version (used only when bump=custom)"
+        required: false
+        type: string
+      publish_as_latest:
+        description: "Publish GitHub Release as Latest (uncheck for Pre-release)"
+        required: false
+        default: true
+        type: boolean
+      dry_run:
+        description: "Run all checks, bump, and DMG packaging without committing, tagging, or publishing"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bump-and-release
+  cancel-in-progress: false
+
+jobs:
+  verify-bump-and-release:
+    name: Verify, Bump Version & Publish Release (arm64)
+    runs-on: macos-26
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Pre-Bump Repository & Unit Test Verification
+        run: |
+          set -euo pipefail
+          chmod +x scripts/*.sh
+          ./scripts/verify-repo.sh
+          swift test --package-path Packages/MacGameBar
+
+      - name: Bump Semantic Version & Build Number
+        env:
+          INPUT_BUMP: ${{ inputs.bump }}
+          INPUT_CUSTOM_VERSION: ${{ inputs.custom_version }}
+        run: |
+          set -euo pipefail
+          if [[ "${INPUT_BUMP}" == "custom" ]]; then
+            if [[ -z "${INPUT_CUSTOM_VERSION}" ]]; then
+              echo "Error: custom_version is required when bump=custom." >&2
+              exit 1
+            fi
+            ./scripts/bump-version.sh --version "${INPUT_CUSTOM_VERSION#v}"
+          else
+            ./scripts/bump-version.sh --bump "${INPUT_BUMP}"
+          fi
+
+          ./scripts/bump-version.sh --check
+          NEW_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' App/Info.plist)"
+          NEW_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' App/Info.plist)"
+          TAG_NAME="v${NEW_VERSION}"
+
+          if git rev-parse -q --verify "refs/tags/${TAG_NAME}" >/dev/null; then
+            echo "Error: Tag '${TAG_NAME}' already exists." >&2
+            exit 1
+          fi
+
+          echo "RELEASE_VERSION=${NEW_VERSION}" >> "${GITHUB_ENV}"
+          echo "RELEASE_BUILD=${NEW_BUILD}" >> "${GITHUB_ENV}"
+          echo "RELEASE_TAG=${TAG_NAME}" >> "${GITHUB_ENV}"
+          echo "Bumped version to ${NEW_VERSION} (build ${NEW_BUILD}, tag ${TAG_NAME})"
+
+      - name: Verify SwiftPM CLT App Assembly & Unit Tests Post-Bump
+        run: |
+          set -euo pipefail
+          swift test --package-path Packages/MacGameBar
+          ./scripts/dev-run.sh --build-only --adhoc
+          codesign --verify --verbose=2 dist/MacGameBar.app
+
+      - name: Install XcodeGen & Build Release App Target (arm64)
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild \
+            -project MacGameBar.xcodeproj \
+            -scheme MacGameBar \
+            -configuration Release \
+            -arch arm64 \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Sign, Optionally Notarize & Package Release DMG
+        env:
+          DEVELOPER_ID_CERT_P12: ${{ secrets.DEVELOPER_ID_CERT_P12 }}
+          DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
+          DEVELOPER_ID_IDENTITY: ${{ secrets.DEVELOPER_ID_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          SPARKLE_ED_KEY: ${{ secrets.SPARKLE_ED_KEY }}
+        run: |
+          set -euo pipefail
+          APP_PRODUCT="build/DerivedData/Build/Products/Release/MacGameBar.app"
+
+          SIGN_UPDATE_PATH="$(find build/DerivedData/SourcePackages/artifacts -name sign_update -type f 2>/dev/null | head -n 1 || true)"
+          if [[ -n "${SIGN_UPDATE_PATH}" && -x "${SIGN_UPDATE_PATH}" ]]; then
+            export SPARKLE_SIGN_UPDATE_BIN="${SIGN_UPDATE_PATH}"
+          fi
+
+          if [[ -n "${DEVELOPER_ID_CERT_P12}" && -n "${DEVELOPER_ID_IDENTITY}" ]]; then
+            echo "Importing Developer ID signing certificate into temporary Keychain..."
+            KEYCHAIN_PATH="${RUNNER_TEMP}/macgamebar-signing.keychain-db"
+            KEYCHAIN_PASS="$(openssl rand -hex 24)"
+            P12_FILE="${RUNNER_TEMP}/developer-id.p12"
+
+            printf '%s' "${DEVELOPER_ID_CERT_P12}" | base64 --decode > "${P12_FILE}"
+            chmod 600 "${P12_FILE}"
+
+            security create-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+            security set-keychain-settings -lut 21600 "${KEYCHAIN_PATH}"
+            security unlock-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+            security import "${P12_FILE}" \
+              -k "${KEYCHAIN_PATH}" \
+              -P "${DEVELOPER_ID_CERT_PASSWORD}" \
+              -T /usr/bin/codesign \
+              -T /usr/bin/security
+            security list-keychains -d user -s "${KEYCHAIN_PATH}" login.keychain-db
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+            rm -f "${P12_FILE}"
+
+            RELEASE_ARGS=(
+              --version "${RELEASE_VERSION}"
+              --build-number "${RELEASE_BUILD}"
+              --app-path "${APP_PRODUCT}"
+              --sign-identity "${DEVELOPER_ID_IDENTITY}"
+              --github-repo "${GITHUB_REPOSITORY}"
+            )
+
+            if [[ -z "${APPLE_ID}" || -z "${APPLE_TEAM_ID}" || -z "${APPLE_APP_PASSWORD}" ]]; then
+              echo "WARNING: Apple notarization secrets not fully configured; skipping notarization." >&2
+              RELEASE_ARGS+=(--skip-notarize)
+            fi
+
+            ./scripts/release-dmg.sh "${RELEASE_ARGS[@]}"
+          else
+            echo "INFO: Developer ID secrets not configured; packaging ad-hoc arm64 DMG."
+            ./scripts/release-dmg.sh \
+              --version "${RELEASE_VERSION}" \
+              --build-number "${RELEASE_BUILD}" \
+              --app-path "${APP_PRODUCT}" \
+              --adhoc \
+              --skip-notarize \
+              --github-repo "${GITHUB_REPOSITORY}"
+          fi
+
+      - name: Clean Up Temporary Signing Keychain
+        if: always()
+        run: |
+          security delete-keychain "${RUNNER_TEMP}/macgamebar-signing.keychain-db" 2>/dev/null || true
+          rm -f "${RUNNER_TEMP}/developer-id.p12"
+
+      - name: Verify Release DMG, Checksums & Appcast
+        run: |
+          set -euo pipefail
+          DMG_FILE="dist/MacGameBar-${RELEASE_VERSION}-arm64.dmg"
+          test -s "${DMG_FILE}"
+          (cd dist && shasum -a 256 -c SHA256SUMS.txt)
+          xmllint --noout dist/appcast.xml
+          codesign --verify --deep --strict --verbose=2 dist/MacGameBar.app
+
+      - name: Upload Release Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacGameBar-${{ env.RELEASE_VERSION }}-arm64-release
+          path: |
+            dist/MacGameBar-*.dmg
+            dist/SHA256SUMS.txt
+            dist/appcast.xml
+          retention-days: 30
+
+      - name: Commit Bump, Push Tag & Publish GitHub Release
+        if: ${{ inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_AS_LATEST: ${{ inputs.publish_as_latest }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add App/Info.plist project.yml packaging/homebrew/macgamebar.rb README.md
+          git commit -m "chore(release): bump version to ${RELEASE_VERSION} (build ${RELEASE_BUILD})"
+
+          # Guard against concurrent pushes to main before pushing the version bump commit & tag.
+          git pull --rebase origin main
+          git tag -a "${RELEASE_TAG}" -m "MacGameBar ${RELEASE_TAG} (build ${RELEASE_BUILD})"
+          git push origin main "${RELEASE_TAG}"
+
+          DMG_FILE="dist/MacGameBar-${RELEASE_VERSION}-arm64.dmg"
+          RELEASE_FLAGS=(--title "MacGameBar ${RELEASE_TAG}" --generate-notes)
+          if [[ "${PUBLISH_AS_LATEST}" == "true" ]]; then
+            RELEASE_FLAGS+=(--latest)
+          else
+            RELEASE_FLAGS+=(--prerelease)
+          fi
+
+          gh release create "${RELEASE_TAG}" \
+            "${DMG_FILE}" \
+            dist/SHA256SUMS.txt \
+            dist/appcast.xml \
+            "${RELEASE_FLAGS[@]}"

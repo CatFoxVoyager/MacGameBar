@@ -13,15 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate Plists, Entitlements, Scripts, Cask & YAML
+      - name: Validate Plists, Entitlements, Scripts, Cask, YAML, Versions & Hygiene
         run: |
           set -euo pipefail
-          plutil -lint App/Info.plist App/MacGameBar.entitlements
           chmod +x scripts/*.sh
-          bash -n scripts/setup-dev-cert.sh scripts/dev-run.sh scripts/tcc-reset.sh scripts/release-dmg.sh
-          ruby -c packaging/homebrew/macgamebar.rb
-          ruby -ryaml -e 'ARGV.each { |f| YAML.load_file(f) }; puts "YAML_OK"' \
-            project.yml .github/workflows/ci.yml .github/workflows/release.yml
+          ./scripts/verify-repo.sh
 
       - name: Run Pure-Swift Core Unit Tests (Swift Testing)
         run: swift test --package-path Packages/MacGameBar
