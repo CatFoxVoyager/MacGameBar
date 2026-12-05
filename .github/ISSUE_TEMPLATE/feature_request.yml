@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest a couch-gaming, controller, Xbox Play, or Steam improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the couch/controller workflow gap you ran into.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed behavior
+      description: How should this work using only an Xbox controller?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Display/TV setup, controller model, screenshots, or related tools.
+    validations:
+      required: false
