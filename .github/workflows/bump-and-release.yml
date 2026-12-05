@@ -208,7 +208,7 @@ jobs:
           git commit -m "chore(release): bump version to ${RELEASE_VERSION} (build ${RELEASE_BUILD})"
 
           # Guard against concurrent pushes to main before pushing the version bump commit & tag.
-          git pull --rebase origin main
+          git pull --rebase --autostash origin main
           git tag -a "${RELEASE_TAG}" -m "MacGameBar ${RELEASE_TAG} (build ${RELEASE_BUILD})"
           git push origin main "${RELEASE_TAG}"
 
