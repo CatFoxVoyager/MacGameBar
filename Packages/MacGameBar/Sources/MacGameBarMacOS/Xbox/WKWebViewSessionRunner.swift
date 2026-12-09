@@ -218,6 +218,7 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
     private let primaryWebView: WKWebView
     private let dataStore: WKWebsiteDataStore
     private let cookieVault: WKWebViewCookieVault
+    private let hapticsBridge: XboxControllerHapticsBridge
     private var popupWindows: [ObjectIdentifier: NSWindow] = [:]
     private var onExit: (@Sendable (UUID) -> Void)?
     private var didNotifyExit = false
@@ -241,11 +242,27 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
         let dataStore = WKWebsiteDataStore.default()
         self.dataStore = dataStore
 
+        let hapticsBridge = XboxControllerHapticsBridge()
+        self.hapticsBridge = hapticsBridge
+
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+
+        // Bypass WebCore's GameControllerHapticEffect::registerNotification (known macOS WebKit SIGSEGV
+        // when CHHapticEngine.notifyWhenPlayersFinished fires twice) and route rumble to native CoreHaptics.
+        let hapticsGuardScript = WKUserScript(
+            source: XboxHapticBridgeScript.userScriptSource,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        )
+        configuration.userContentController.addUserScript(hapticsGuardScript)
+        configuration.userContentController.add(
+            WeakScriptMessageHandler(target: hapticsBridge),
+            name: XboxHapticBridgeScript.messageHandlerName
+        )
 
         let targetScreen = Self.resolveActiveScreen()
         let screenFrame = targetScreen?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -401,6 +418,10 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
         removeLifecycleObservers()
 
         closeAllPopupWindows()
+        hapticsBridge.stopAll()
+        primaryWebView.configuration.userContentController.removeScriptMessageHandler(
+            forName: XboxHapticBridgeScript.messageHandlerName
+        )
         primaryWebView.stopLoading()
         primaryWebView.navigationDelegate = nil
         primaryWebView.uiDelegate = nil
@@ -525,6 +546,10 @@ private final class WKWebViewSessionHost: NSObject, WKNavigationDelegate, WKUIDe
             }
             removeLifecycleObservers()
             closeAllPopupWindows()
+            hapticsBridge.stopAll()
+            primaryWebView.configuration.userContentController.removeScriptMessageHandler(
+                forName: XboxHapticBridgeScript.messageHandlerName
+            )
             primaryWebView.stopLoading()
             streamWindow.level = .normal
             NSApp.presentationOptions = []
