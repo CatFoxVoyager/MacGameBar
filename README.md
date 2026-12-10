@@ -207,15 +207,15 @@ Maintainers can build a Release `arm64` `.app`, drag-to-Applications `.dmg`, `SH
 
 ```bash
 # Local DMG signed with your persistent local certificate (preserves macOS TCC permissions across rebuilds)
-./scripts/release-dmg.sh --version 0.3.2 --local-sign
+./scripts/release-dmg.sh --version 0.3.3 --local-sign
 
 # Local ad-hoc DMG smoke test (no certificate or Apple Developer account required)
-./scripts/release-dmg.sh --version 0.3.2 --adhoc --skip-notarize
+./scripts/release-dmg.sh --version 0.3.3 --adhoc --skip-notarize
 
 # Production signed + notarized release
 export MACGAMEBAR_DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)"
 export MACGAMEBAR_NOTARY_PROFILE="MacGameBarNotary"
-./scripts/release-dmg.sh --version 0.3.2 --github-repo CatFoxVoyager/MacGameBar
+./scripts/release-dmg.sh --version 0.3.3 --github-repo CatFoxVoyager/MacGameBar
 ```
 
 > **Security Note:** Never commit local signing keychains, `.p12` certificates, or private keys to Git. `--local-sign` reads strictly from your local machine (`~/.config/macgamebar/local-dev-signing/` or your macOS Keychain).
